@@ -5005,6 +5005,8 @@ second line
 |^^^^^^^^^^^^^^^ markup.quote.markdown markup.list.numbered.markdown meta.paragraph.list.markdown markup.bold.markdown
 |        ^ - punctuation.definition
 
+> [^1]: this is inline **code
+>       block** text.
 
 # TEST: LIST BLOCKS ###########################################################
 
@@ -6805,6 +6807,87 @@ foo
 <http://foo.bar.`baz>`
 |^^^^^^^^^^^^^^^^^^^ markup.underline.link
 |                    ^ - markup.raw - punctuation
+
+this is inline `code
+block` text.
+| <- meta.paragraph.markdown markup.raw.inline.markdown
+|^^^^^ meta.paragraph.markdown markup.raw.inline.markdown
+|    ^ punctuation.definition.raw.end.markdown
+|     ^^^^^^^ meta.paragraph.markdown
+
+- this is inline `code
+  block` text.
+| <- markup.list.unnumbered.markdown meta.paragraph.list.markdown markup.raw.inline.markdown
+|^^^^^^^ markup.list.unnumbered.markdown meta.paragraph.list.markdown markup.raw.inline.markdown
+|      ^ punctuation.definition.raw.end.markdown
+|       ^^^^^^^ markup.list.unnumbered.markdown meta.paragraph.list.markdown - markup.raw
+
+1. this is inline `code
+   block` text.
+| <- markup.list.numbered.markdown meta.paragraph.list.markdown markup.raw.inline.markdown
+|^^^^^^^^ markup.list.numbered.markdown meta.paragraph.list.markdown markup.raw.inline.markdown
+|       ^ punctuation.definition.raw.end.markdown
+|        ^^^^^^^ markup.list.numbered.markdown meta.paragraph.list.markdown - markup.raw
+
+-  > this is inline `code
+   > block` text.
+| <- markup.list.unnumbered.markdown markup.quote.markdown markup.paragraph.markdown markup.raw.inline.markdown
+|^^^^^^^^^^ markup.list.unnumbered.markdown markup.quote.markdown markup.paragraph.markdown markup.raw.inline.markdown
+|  ^ punctuation.definition.blockquote.markdown
+|         ^ punctuation.definition.raw.end.markdown
+|          ^^^^^^^ markup.list.unnumbered.markdown markup.quote.markdown markup.paragraph.markdown - markup.raw
+
+1. >  this is inline `code
+   >  block` text.
+| <- markup.list.numbered.markdown markup.quote.markdown markup.paragraph.markdown markup.raw.inline.markdown
+|^^^^^^^^^^^ markup.list.numbered.markdown markup.quote.markdown markup.paragraph.markdown markup.raw.inline.markdown
+|  ^ punctuation.definition.blockquote.markdown
+|          ^ punctuation.definition.raw.end.markdown
+|           ^^^^^^^ markup.list.numbered.markdown markup.quote.markdown markup.paragraph.markdown - markup.raw
+
+> this is inline `code
+> block` text.
+| <- markup.quote.markdown markup.paragraph.markdown markup.raw.inline.markdown punctuation.definition.blockquote.markdown
+|^^^^^^^ markup.quote.markdown markup.paragraph.markdown markup.raw.inline.markdown
+|      ^ punctuation.definition.raw.end.markdown
+|       ^^^^^^^ markup.quote.markdown markup.paragraph.markdown - markup.raw
+
+> - this is inline `code
+>   block` text.
+| <- markup.quote.markdown markup.list.unnumbered.markdown meta.paragraph.list.markdown markup.raw.inline.markdown punctuation.definition.blockquote.markdown
+|^^^^^^^^^ markup.quote.markdown markup.list.unnumbered.markdown meta.paragraph.list.markdown markup.raw.inline.markdown
+|        ^ punctuation.definition.raw.end.markdown
+|         ^^^^^^^ markup.quote.markdown markup.list.unnumbered.markdown meta.paragraph.list.markdown - markup.rawl
+
+> 1. this is inline `code
+>    block` text.
+| <- markup.quote.markdown markup.list.numbered.markdown meta.paragraph.list.markdown markup.raw.inline.markdown punctuation.definition.blockquote.markdown
+|^^^^^^^^^^ markup.quote.markdown markup.list.numbered.markdown meta.paragraph.list.markdown markup.raw.inline.markdown
+|         ^ punctuation.definition.raw.end.markdown
+|          ^^^^^^^ markup.quote.markdown markup.list.numbered.markdown meta.paragraph.list.markdown - markup.rawl
+
+> -  > this is inline `code
+>    > block` text.
+| <- markup.quote.markdown markup.list.unnumbered.markdown meta.paragraph.list.markdown markup.raw.inline.markdown punctuation.definition.blockquote.markdown
+|^^^^^^^^^^^^ markup.quote.markdown markup.list.unnumbered.markdown meta.paragraph.list.markdown markup.raw.inline.markdown
+|    ^ markup.raw.inline.markdown punctuation.definition.blockquote.markdown
+|           ^ punctuation.definition.raw.end.markdown
+|            ^^^^^^^ markup.quote.markdown markup.list.unnumbered.markdown meta.paragraph.list.markdown - markup.raw
+
+> 1. >  this is inline `code
+>    >  block` text.
+| <- markup.quote.markdown markup.list.numbered.markdown meta.paragraph.list.markdown markup.raw.inline.markdown punctuation.definition.blockquote.markdown
+|^^^^^^^^^^^^^ markup.quote.markdown markup.list.numbered.markdown meta.paragraph.list.markdown markup.raw.inline.markdown
+|    ^ markup.raw.inline.markdown punctuation.definition.blockquote.markdown
+|            ^ punctuation.definition.raw.end.markdown
+|             ^^^^^^^ markup.quote.markdown markup.list.numbered.markdown meta.paragraph.list.markdown - markup.raw
+
+> [^1]: this is inline `code
+>       block` text.
+| <- markup.quote.markdown meta.link.reference.def.footnote.markdown-extra meta.paragraph.markdown markup.raw.inline.markdown punctuation.definition.blockquote.markdown
+|^^^^^^^^^^^^^ markup.quote.markdown meta.link.reference.def.footnote.markdown-extra meta.paragraph.markdown markup.raw.inline.markdown
+|            ^ punctuation.definition.raw.end.markdown
+|              ^^^^^^ markup.quote.markdown meta.link.reference.def.footnote.markdown-extra meta.paragraph.markdown - markup.raw
 
 
 # TEST: EMPHASIS ##############################################################
