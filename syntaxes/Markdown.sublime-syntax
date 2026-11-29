@@ -3462,12 +3462,7 @@ contexts:
       push: table-cell-emphasis
     - include: table-cell-code-spans
     - include: table-cell-separators
-    - include: images
-    - include: critics
-    - include: math-inline
-    - include: escapes
-    - include: links
-    - include: markups
+    - include: inline-common
 
   table-cell-code-spans:
     # code-spans quoted with up to 6 backticks are supported
@@ -4737,9 +4732,7 @@ contexts:
     - match: ^(?=\s*$)
       pop: 1
     - include: emphasis
-    - include: images
-    - include: literals
-    - include: links
+    - include: inline-common
 
 ###[ EXTENSIONS: MATHJAX ]####################################################
 

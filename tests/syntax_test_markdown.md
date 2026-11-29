@@ -3478,6 +3478,14 @@ with a *second* line.
 |           ^ punctuation.separator.table-cell
 | ^^^^ - punctuation.separator.table-cell
 
+| bold        | italic
+| ---         | ---
+| <b>bold</b> | <i>italic</i>
+| ^^^ meta.tag.inline
+|        ^^^^ meta.tag.inline
+|               ^^^ meta.tag.inline
+|                        ^^^^ meta.tag.inline
+
 | foo | bar |
 | --- | --- |
 | baz | bim <kbd>Ctrl+C</kbd> |
@@ -9622,6 +9630,20 @@ This is an {== information ==}{>> comment <<}.
 |                                ^^^^^^^^^ comment.critic.markdown
 |                                         ^^^ punctuation.definition.critic.end.markdown - comment
 |                                            ^^ - markup.critic
+
+This is an {== <b>bold</b> ==}{>> <i>italic</i> <<}.
+|          ^^^^^^^^^^^^^^^^^^^ markup.critic.highlight.markdown
+|          ^^^ punctuation.definition.critic.begin.markdown
+|             ^^^^^^^^^^^^^ markup.info.critic.markdown
+|              ^^^ meta.tag.inline
+|                     ^^^^ meta.tag.inline
+|                          ^^^ punctuation.definition.critic.end.markdown
+|                             ^^^^^^^^^^^^^^^^^^^^^ markup.critic.comment.markdown
+|                             ^^^ punctuation.definition.critic.begin.markdown
+|                                ^^^^^^^^^^^^^^^ comment.critic.markdown
+|                                 ^^^ meta.tag.inline
+|                                          ^^^^ meta.tag.inline
+|                                               ^^^ punctuation.definition.critic.end.markdown
 
 This is a [[wiki link]].
 |         ^^^^^^^^^^^^^ meta.link.reference.wiki.description.markdown
