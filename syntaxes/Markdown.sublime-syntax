@@ -321,21 +321,19 @@ variables:
   table_first_row: |-
     (?x:
       # at least 2 non-escaped pipe chars on the line
-      (?:{{table_cell}}?\|){2}
+      (?:{{table_cell_token}}*\|){2}
 
       # something other than whitespace followed by a pipe char or hyphen,
       # followed by something other than whitespace and the end of the line
-    | (?! \s*\-\s+ | \s+\|){{table_cell}}\|(?!\s+$)
+    | (?! \s*\-\s+ | \s+\|){{table_cell_token}}+\|(?!\s+$)
     )
 
-  table_cell: |-
+  table_cell_token: |-
     (?x:
       # Pipes inside other inline spans (such as emphasis, code, etc.) will not break a cell,
       # emphasis in table cells can't span multiple lines
-      (?:
-        {{balance_square_brackets_pipes_and_emphasis}}
-      | {{balanced_emphasis}}
-      )+  # at least one character
+      {{balanced_emphasis}}
+    | {{balance_square_brackets_in_table_cells}}
     )
 
   table_codespan_content: |-
@@ -362,52 +360,46 @@ variables:
 
   balanced_emphasis: |-
     (?x:
-      \*  (?!\*){{balance_square_brackets_and_emphasis}}\*  (?!\*)
-    | \*\*      {{balance_square_brackets_and_emphasis}}\*\*
-    | _   (?!_) {{balance_square_brackets_and_emphasis}}_   (?!_)
-    | __        {{balance_square_brackets_and_emphasis}}__
+      \*  (?!\*){{balance_square_brackets_in_emphasis}}+\*  (?!\*)
+    | \*\*      {{balance_square_brackets_in_emphasis}}+\*\*
+    | _   (?!_) {{balance_square_brackets_in_emphasis}}+_   (?!_)
+    | __        {{balance_square_brackets_in_emphasis}}+__
     )
 
   balance_square_brackets: |-
     (?x:
-      (?:
-        \\.                # maybe escaped character (be lazy)
-      | [^\[\]`]           # anything that isn't a square bracket or backtick
-      | {{backticks}}      # inline code
-      | \[ (?:             # nested square brackets (one level deep)
-          \\.              #  maybe escaped character (be lazy)
-        | [^\[\]`]         #  anything that isn't a square bracket or backtick
-        | {{backticks}}    #  inline code
-        )* \]              #  closing square bracket
-      )+
+      \\.                # maybe escaped character (be lazy)
+    | [^\[\]`]           # anything that isn't a square bracket or backtick
+    | {{backticks}}      # inline code
+    | \[ (?:             # nested square brackets (one level deep)
+        \\.              #  maybe escaped character (be lazy)
+      | [^\[\]`]         #  anything that isn't a square bracket or backtick
+      | {{backticks}}    #  inline code
+      )* \]              #  closing square bracket
     )
 
-  balance_square_brackets_and_emphasis: |-
+  balance_square_brackets_in_emphasis: |-
     (?x:
-      (?:
-        \\.                # maybe escaped character (be lazy)
-      | [^\[\]`_*]         # anything that isn't a square bracket, backtick or emphasis
-      | {{backticks}}      # inline code
-      | \[ (?:             # nested square brackets (one level deep)
-          \\.              #  maybe escaped character (be lazy)
-        | [^\[\]`_*]       #  anything that isn't a square bracket, backtick or emphasis
-        | {{backticks}}    #  inline code
-        )* \]              #  closing square bracket
-      )+                   # at least one character
+      \\.                # maybe escaped character (be lazy)
+    | [^\[\]`_*]         # anything that isn't a square bracket, backtick or emphasis
+    | {{backticks}}      # inline code
+    | \[ (?:             # nested square brackets (one level deep)
+        \\.              #  maybe escaped character (be lazy)
+      | [^\[\]`_*]       #  anything that isn't a square bracket, backtick or emphasis
+      | {{backticks}}    #  inline code
+      )* \]              #  closing square bracket
     )
 
-  balance_square_brackets_pipes_and_emphasis: |-
+  balance_square_brackets_in_table_cells: |-
     (?x:
-      (?:
-        \\.                # maybe escaped character (be lazy)
-      | [^\[\]`_*|]        # anything that isn't a square bracket, backtick or emphasis or table cell separator
-      | {{backticks}}      # inline code
-      | \[ (?:             # nested square brackets (one level deep)
-          \\.              #  maybe escaped character (be lazy)
-        | [^\[\]`_*|]      #  anything that isn't a square bracket, backtick or emphasis or table cell separator
-        | {{backticks}}    #  inline code
-        )* \]              #  closing square bracket
-      )+                   # at least one character
+      \\.                # maybe escaped character (be lazy)
+    | [^\[\]`|]          # anything that isn't a square bracket, backtick or table cell separator
+    | {{backticks}}      # inline code
+    | \[ (?:             # nested square brackets (one level deep)
+        \\.              #  maybe escaped character (be lazy)
+      | [^\[\]`|]        #  anything that isn't a square bracket, backtick oor table cell separator
+      | {{backticks}}    #  inline code
+      )* \]              #  closing square bracket
     )
 
   backticks: |-
@@ -3975,7 +3967,7 @@ contexts:
 ###[ INLINE: IMAGES ]#########################################################
 
   image-inline:
-    - match: \!\[(?={{balance_square_brackets}}?\]\()
+    - match: \!\[(?={{balance_square_brackets}}*\]\()
       scope: punctuation.definition.image.begin.markdown
       push:
         - image-inline-metadata
@@ -4030,7 +4022,7 @@ contexts:
     - include: tag-attributes
 
   image-ref:
-    - match: \!\[(?={{balance_square_brackets}}?\]\[{{reference_name}}\])
+    - match: \!\[(?={{balance_square_brackets}}*\]\[{{reference_name}}\])
       scope: punctuation.definition.image.begin.markdown
       push:
         - image-ref-attr
@@ -4067,7 +4059,7 @@ contexts:
 ###[ INLINE: LINKS ]##########################################################
 
   link-inline:
-    - match: \[(?={{balance_square_brackets}}?\]\()
+    - match: \[(?={{balance_square_brackets}}*\]\()
       scope: punctuation.definition.link.begin.markdown
       push:
         - link-inline-metadata
@@ -4122,13 +4114,13 @@ contexts:
     - include: tag-attributes
 
   link-ref:
-    - match: \[(?={{balance_square_brackets}}?\]\[{{reference_name}}\])
+    - match: \[(?={{balance_square_brackets}}*\]\[{{reference_name}}\])
       scope: punctuation.definition.link.begin.markdown
       push:
         - link-ref-attr
         - link-ref-metadata
         - link-ref-link-text
-    - match: \[(?={{balance_square_brackets}}?\])
+    - match: \[(?={{balance_square_brackets}}*\])
       scope: punctuation.definition.link.begin.markdown
       push: link-ref-link-text
 
@@ -4160,7 +4152,7 @@ contexts:
     - include: tag-attributes
 
   link-ref-literal:
-    - match: \[(?={{balance_square_brackets}}?\]\[\])
+    - match: \[(?={{balance_square_brackets}}*\]\[\])
       scope: punctuation.definition.link.begin.markdown
       push:
         - link-ref-literal-attr
@@ -4202,7 +4194,7 @@ contexts:
         3: punctuation.definition.link.end.markdown
 
   link-ref-wiki:
-    - match: \[\[(?={{balance_square_brackets}}?\]\])
+    - match: \[\[(?={{balance_square_brackets}}*\]\])
       scope: punctuation.definition.link.begin.markdown
       push: link-ref-wiki-link-text
 
