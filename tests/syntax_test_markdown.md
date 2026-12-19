@@ -3404,6 +3404,24 @@ not a table |
 |^^^^^^^^^^^^^ meta.table.markdown-gfm - markup.raw
 |      ^ punctuation.separator.table-cell
 
+| [ref1][] | [ref1][]
+| <- meta.table.header.markdown-gfm punctuation.separator.table-cell.markdown
+|^^^^^^^^^^^^^^^^^^^^^ meta.table.header.markdown-gfm
+| ^^^^^^ meta.link.reference.literal.description.markdown
+|       ^^ meta.link.reference.literal.metadata.markdown
+|          ^ punctuation.separator.table-cell.markdown
+|            ^^^^^^ meta.link.reference.literal.description.markdown
+|                  ^^ meta.link.reference.literal.metadata.markdown
+
+| [*italic*cell][] | [__bold__ cell][]
+| <- meta.table.header.markdown-gfm punctuation.separator.table-cell.markdown
+|^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^ meta.table.header.markdown-gfm
+| ^^^^^^^^^^^^^^ meta.link.reference.literal.description.markdown
+|               ^^ meta.link.reference.literal.metadata.markdown
+|                  ^ punctuation.separator.table-cell.markdown
+|                    ^^^^^^^^^^^^^^^ meta.link.reference.literal.description.markdown
+|                                   ^^ meta.link.reference.literal.metadata.markdown
+
 | table | followed by
 paragraph
 | <- meta.paragraph.markdown
@@ -3456,6 +3474,15 @@ A line with bolded **|**
 # ------- | ----------
 | <- markup.heading.1.markdown punctuation.definition.heading.begin.markdown
 |^^^^^^^^^^^^^^^^^^^^^^ markup.heading.1.markdown
+
+| [no|cell][] | [not|cell][]
+| <- meta.paragraph.markdown - meta.table - punctuation
+|^^^^^^^^^^^^^^^^^^^^^^^^^^^^ meta.paragraph.markdown - meta.table
+| ^^^^^^^^^ meta.link.reference.literal.description.markdown
+|          ^^ meta.link.reference.literal.metadata.markdown
+|             ^ - punctuation
+|               ^^^^^^^^^^ meta.link.reference.literal.description.markdown
+|                         ^^ meta.link.reference.literal.metadata.markdown
 
 # TEST: BLOCK QUOTES ##########################################################
 
@@ -4578,7 +4605,78 @@ second line
 |                                          ^^ markup.bold.markdown punctuation.definition.bold.end.markdown
 |                                                 ^^^^^^^^^^^^^^^^^ markup.strikethrough.markdown-gfm
 
+> _foo > bar > baz_
+| <- markup.quote.markdown punctuation.definition.blockquote.markdown
+|^^^^^^^^^^^^^^^^^^^ markup.quote.markdown
+|      ^ - punctuation.definition
+|            ^ - punctuation.definition
 
+> - _foo > bar > baz_
+| <- markup.quote.markdown punctuation.definition.blockquote.markdown
+|^^^^^^^^^^^^^^^^^^^^^ markup.quote.markdown
+|        ^ - punctuation.definition
+|              ^ - punctuation.definition
+
+> 1. _foo > bar > baz_
+| <- markup.quote.markdown punctuation.definition.blockquote.markdown
+|^^^^^^^^^^^^^^^^^^^^^^ markup.quote.markdown
+|         ^ - punctuation.definition
+|               ^ - punctuation.definition
+
+> *foo > bar > baz*
+| <- markup.quote.markdown punctuation.definition.blockquote.markdown
+|^^^^^^^^^^^^^^^^^^^ markup.quote.markdown
+|      ^ - punctuation.definition
+|            ^ - punctuation.definition
+
+> - *foo > bar > baz*
+| <- markup.quote.markdown punctuation.definition.blockquote.markdown
+|^^^^^^^^^^^^^^^^^^^^^ markup.quote.markdown
+|        ^ - punctuation.definition
+|              ^ - punctuation.definition
+
+> 1. *foo > bar > baz*
+| <- markup.quote.markdown punctuation.definition.blockquote.markdown
+|^^^^^^^^^^^^^^^^^^^^^^ markup.quote.markdown
+|         ^ - punctuation.definition
+|               ^ - punctuation.definition
+
+> __foo > bar > baz__
+| <- markup.quote.markdown punctuation.definition.blockquote.markdown
+|^^^^^^^^^^^^^^^^^^^^^ markup.quote.markdown
+|       ^ - punctuation.definition
+|             ^ - punctuation.definition
+
+> - __foo > bar > baz__
+| <- markup.quote.markdown punctuation.definition.blockquote.markdown
+|^^^^^^^^^^^^^^^^^^^^^^^ markup.quote.markdown
+|         ^ - punctuation.definition
+|               ^ - punctuation.definition
+
+> 1. __foo > bar > baz__
+| <- markup.quote.markdown punctuation.definition.blockquote.markdown
+|^^^^^^^^^^^^^^^^^^^^^^^^ markup.quote.markdown
+|          ^ - punctuation.definition
+|                ^ - punctuation.definition
+ 
+> **foo > bar > baz**
+| <- markup.quote.markdown punctuation.definition.blockquote.markdown
+|^^^^^^^^^^^^^^^^^^^^^ markup.quote.markdown
+|       ^ - punctuation.definition
+|             ^ - punctuation.definition
+
+> - **foo > bar > baz**
+| <- markup.quote.markdown punctuation.definition.blockquote.markdown
+|^^^^^^^^^^^^^^^^^^^^^^^ markup.quote.markdown
+|         ^ - punctuation.definition
+|               ^ - punctuation.definition
+
+> 1. **foo > bar > baz**
+| <- markup.quote.markdown punctuation.definition.blockquote.markdown
+|^^^^^^^^^^^^^^^^^^^^^^^^ markup.quote.markdown
+|          ^ - punctuation.definition
+|                ^ - punctuation.definition
+ 
 # TEST: LIST BLOCKS ###########################################################
 
 ## https://spec.commonmark.org/0.30/#example-253

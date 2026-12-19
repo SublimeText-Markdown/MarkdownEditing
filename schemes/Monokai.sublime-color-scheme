@@ -100,10 +100,14 @@
 			"background": "var(raw_bg)"
 		},
 		{
-			"name": "Markdown: Raw Code Block",
+			"name": "Markdown: Raw Code Block Background",
 			"scope": "text.html.markdown markup.raw, text.html.markdown meta.code-fence",
-			"foreground": "var(raw_fg)",
 			"background": "var(raw_bg)"
+		},
+		{
+			"name": "Markdown: Raw Code Block Foreground",
+			"scope": "(text.html.markdown markup.raw, text.html.markdown meta.code-fence) - markup.raw source - markup.raw text",
+			"foreground": "var(raw_fg)"
 		},
 
 		// Inline References
