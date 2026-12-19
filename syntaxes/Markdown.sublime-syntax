@@ -319,21 +319,19 @@ variables:
   table_first_row: |-
     (?x:
       # at least 2 non-escaped pipe chars on the line
-      (?:{{table_cell}}?\|){2}
+      (?:{{table_cell_token}}*\|){2}
 
       # something other than whitespace followed by a pipe char or hyphen,
       # followed by something other than whitespace and the end of the line
-    | (?! \s*\-\s+ | \s+\|){{table_cell}}\|(?!\s+$)
+    | (?! \s*\-\s+ | \s+\|){{table_cell_token}}+\|(?!\s+$)
     )
 
-  table_cell: |-
+  table_cell_token: |-
     (?x:
       # Pipes inside other inline spans (such as emphasis, code, etc.) will not break a cell,
       # emphasis in table cells can't span multiple lines
-      (?:
-        {{balance_square_brackets_pipes_and_emphasis}}
-      | {{balanced_emphasis}}
-      )+  # at least one character
+      {{balanced_emphasis}}
+    | {{balance_square_brackets_in_table_cells}}
     )
 
   table_codespan_content: |-
@@ -360,52 +358,46 @@ variables:
 
   balanced_emphasis: |-
     (?x:
-      \*  (?!\*){{balance_square_brackets_and_emphasis}}\*  (?!\*)
-    | \*\*      {{balance_square_brackets_and_emphasis}}\*\*
-    | _   (?!_) {{balance_square_brackets_and_emphasis}}_   (?!_)
-    | __        {{balance_square_brackets_and_emphasis}}__
+      \*  (?!\*){{balance_square_brackets_in_emphasis}}+\*  (?!\*)
+    | \*\*      {{balance_square_brackets_in_emphasis}}+\*\*
+    | _   (?!_) {{balance_square_brackets_in_emphasis}}+_   (?!_)
+    | __        {{balance_square_brackets_in_emphasis}}+__
     )
 
   balance_square_brackets: |-
     (?x:
-      (?:
-        \\.                # maybe escaped character (be lazy)
-      | [^\[\]`]           # anything that isn't a square bracket or backtick
-      | {{backticks}}      # inline code
-      | \[ (?:             # nested square brackets (one level deep)
-          \\.              #  maybe escaped character (be lazy)
-        | [^\[\]`]         #  anything that isn't a square bracket or backtick
-        | {{backticks}}    #  inline code
-        )* \]              #  closing square bracket
-      )+
+      \\.                # maybe escaped character (be lazy)
+    | [^\[\]`]           # anything that isn't a square bracket or backtick
+    | {{backticks}}      # inline code
+    | \[ (?:             # nested square brackets (one level deep)
+        \\.              #  maybe escaped character (be lazy)
+      | [^\[\]`]         #  anything that isn't a square bracket or backtick
+      | {{backticks}}    #  inline code
+      )* \]              #  closing square bracket
     )
 
-  balance_square_brackets_and_emphasis: |-
+  balance_square_brackets_in_emphasis: |-
     (?x:
-      (?:
-        \\.                # maybe escaped character (be lazy)
-      | [^\[\]`_*]         # anything that isn't a square bracket, backtick or emphasis
-      | {{backticks}}      # inline code
-      | \[ (?:             # nested square brackets (one level deep)
-          \\.              #  maybe escaped character (be lazy)
-        | [^\[\]`_*]       #  anything that isn't a square bracket, backtick or emphasis
-        | {{backticks}}    #  inline code
-        )* \]              #  closing square bracket
-      )+                   # at least one character
+      \\.                # maybe escaped character (be lazy)
+    | [^\[\]`_*]         # anything that isn't a square bracket, backtick or emphasis
+    | {{backticks}}      # inline code
+    | \[ (?:             # nested square brackets (one level deep)
+        \\.              #  maybe escaped character (be lazy)
+      | [^\[\]`_*]       #  anything that isn't a square bracket, backtick or emphasis
+      | {{backticks}}    #  inline code
+      )* \]              #  closing square bracket
     )
 
-  balance_square_brackets_pipes_and_emphasis: |-
+  balance_square_brackets_in_table_cells: |-
     (?x:
-      (?:
-        \\.                # maybe escaped character (be lazy)
-      | [^\[\]`_*|]        # anything that isn't a square bracket, backtick or emphasis or table cell separator
-      | {{backticks}}      # inline code
-      | \[ (?:             # nested square brackets (one level deep)
-          \\.              #  maybe escaped character (be lazy)
-        | [^\[\]`_*|]      #  anything that isn't a square bracket, backtick or emphasis or table cell separator
-        | {{backticks}}    #  inline code
-        )* \]              #  closing square bracket
-      )+                   # at least one character
+      \\.                # maybe escaped character (be lazy)
+    | [^\[\]`|]          # anything that isn't a square bracket, backtick or table cell separator
+    | {{backticks}}      # inline code
+    | \[ (?:             # nested square brackets (one level deep)
+        \\.              #  maybe escaped character (be lazy)
+      | [^\[\]`|]        #  anything that isn't a square bracket, backtick oor table cell separator
+      | {{backticks}}    #  inline code
+      )* \]              #  closing square bracket
     )
 
   backticks: |-
@@ -700,6 +692,13 @@ contexts:
     - match: ^(?!(?:[ \t]*>))
       pop: 1
 
+  block-quote-punctuation:
+    - match: '[ \t]*(>)[ ]?'
+      captures:
+        1: punctuation.definition.blockquote.markdown
+      set: block-quote-punctuation-body
+    - include: immediately-pop
+
   block-quote-punctuations:
     - match: ^[ \t]{,3}(>)[ ]?
       captures:
@@ -707,13 +706,10 @@ contexts:
       push: block-quote-punctuation-body
 
   block-quote-punctuation-body:
-    - include: block-quote-punctuation-content
-    - include: immediately-pop
-
-  block-quote-punctuation-content:
     - match: '[ \t]{,3}(>)[ ]?'
       captures:
         1: punctuation.definition.blockquote.markdown
+    - include: immediately-pop
 
   block-quote-nested-punctuations:
     # Quotes signs in list items are not restricted by indentation level
@@ -724,13 +720,10 @@ contexts:
       push: block-quote-nested-punctuation-body
 
   block-quote-nested-punctuation-body:
-    - include: block-quote-nested-punctuation-content
-    - include: immediately-pop
-
-  block-quote-nested-punctuation-content:
     - match: '[ \t]*(>)[ ]?'
       captures:
         1: punctuation.definition.blockquote.markdown
+    - include: immediately-pop
 
 ###[ CONTAINER BLOCKS: BLOCK QUOTES > FENCED CODE BLOCKS ]####################
 
@@ -751,7 +744,7 @@ contexts:
     - include: block-quote-fenced-code-block-content
 
   block-quote-fenced-code-block-content:
-    - include: block-quote-punctuation-content
+    - include: block-quote-punctuations
     - match: .*$\n?
       scope: meta.code-fence.body.markdown-gfm markup.raw.code-fence.markdown-gfm
 
@@ -818,13 +811,7 @@ contexts:
     - meta_scope: meta.paragraph.markdown
     - include: block-quote-footnote-paragraph-end
     - include: block-quote-punctuations
-    - include: block-quote-footnote-paragraph-common
-
-  block-quote-footnote-paragraph-common:
-    - include: block-quote-footnote-emphasis
-    - include: images
-    - include: literals
-    - include: links
+    - include: block-quote-footnote-inlines
 
   block-quote-footnote-paragraph-end:
     - match: $
@@ -940,14 +927,18 @@ contexts:
         4: markup.checkbox.begin.markdown-gfm punctuation.definition.checkbox.begin.markdown-gfm
         5: markup.checkbox.mark.markdown-gfm
         6: markup.checkbox.end.markdown-gfm punctuation.definition.checkbox.end.markdown-gfm
-      push: block-quote-unordered-list-block-body
+      push:
+        - block-quote-unordered-list-block-body
+        - block-quote-punctuation
     - match: ([ \t]*)(\d{1,9}([.)]))(\s)
       captures:
         1: markup.list.numbered.markdown
         2: markup.list.numbered.bullet.markdown
         3: punctuation.definition.list_item.markdown
         4: markup.list.numbered.markdown
-      push: block-quote-ordered-list-block-body
+      push:
+        - block-quote-ordered-list-block-body
+        - block-quote-punctuation
 
   block-quote-ordered-list-block-body:
     - meta_content_scope: markup.list.numbered.markdown
@@ -962,7 +953,7 @@ contexts:
   block-quote-list-block-content:
     - include: list-block-common
     - include: block-quote-fenced-code-block
-    - include: block-quote-nested-punctuation-content
+    - include: block-quote-nested-punctuations
     - include: block-quote-reference-definitions
     - include: block-quote-list-paragraphs
 
@@ -1318,6 +1309,7 @@ contexts:
 
   setext-heading-content:
     - include: setext-hard-line-breaks
+    - include: code-spans
     - include: emphasis
     - include: inline-common
 
@@ -3307,13 +3299,7 @@ contexts:
   footnote-paragraph-body:
     - meta_scope: meta.paragraph.markdown
     - include: footnote-paragraph-end
-    - include: footnote-paragraph-common
-
-  footnote-paragraph-common:
-    - include: footnote-emphasis
-    - include: images
-    - include: literals
-    - include: links
+    - include: footnote-inlines
 
   footnote-paragraph-end:
     - match: $
@@ -3469,12 +3455,7 @@ contexts:
       push: table-cell-emphasis
     - include: table-cell-code-spans
     - include: table-cell-separators
-    - include: images
-    - include: critics
-    - include: math-inline
-    - include: escapes
-    - include: links
-    - include: markups
+    - include: inline-common
 
   table-cell-code-spans:
     # code-spans quoted with up to 6 backticks are supported
@@ -3538,8 +3519,15 @@ contexts:
 
   inlines:
     - include: hard-line-breaks
+    - include: code-spans
     - include: emphasis
     - include: inline-common
+
+  inline-common:
+    - include: images
+    - include: literals
+    - include: links
+    - include: markups
 
   emphasis:
     - include: bold
@@ -3552,7 +3540,6 @@ contexts:
     - include: image-ref
 
   literals:
-    - include: code-spans
     - include: critics
     - include: math-inline
     - include: escapes
@@ -3595,16 +3582,24 @@ contexts:
 
   code-span-body:
     - meta_scope: markup.raw.inline.markdown
-    - match: \1(?!`)
-      scope: punctuation.definition.raw.end.markdown
-      pop: 1
-    - match: \`+
-    - match: '{{list_paragraph_end}}'
+    - include: code-span-end
+    - include: code-span-fail
+
+  code-span-fail:
+    - match: '{{emphasis_end}}'
       fail: code-spans
+
+###[ INLINE: CODE SPAN PROTOTYPES ]###########################################
 
   no-code-span:
     - match: \`+
       pop: 1
+
+  code-span-end:
+    - match: \1(?!`)
+      scope: punctuation.definition.raw.end.markdown
+      pop: 1
+    - match: \`+
 
 ###[ INLINE: EMPHASIS ]#######################################################
 
@@ -3862,1614 +3857,11 @@ contexts:
       fail: strikethrough-tilde
 
   emphasis-content:
-    - include: emphasis-inline-common
-
-###[ GENERATED: CONTAINER EMPHASIS ]##########################################
-
-# Generated by generate_inlines; do not edit.
-
-###[ GENERATED: BLOCK QUOTE EMPHASIS ]########################################
-
-  block-quote-inlines:
-    - include: hard-line-breaks
-    - include: block-quote-emphasis
-    - include: inline-common
-
-  block-quote-emphasis:
-    - include: block-quote-bold
-    - include: block-quote-italic
-    - include: block-quote-highlight
-    - include: block-quote-strikethrough
-
-  block-quote-bold:
-    # https://spec.commonmark.org/0.31.2/#emphasis-and-strong-emphasis
-    - match: (?={{bold_italic_asterisk_begin}})
-      branch_point: block-quote-bold-italic-asterisk
-      branch:
-        - block-quote-bold-italic-asterisk
-        - no-emphasis
-    - match: (?={{bold_asterisk_begin}})
-      branch_point: block-quote-bold-asterisk
-      branch:
-        - block-quote-bold-asterisk
-        - no-emphasis
-    - match: (?={{bold_italic_underscore_begin}})
-      branch_point: block-quote-bold-italic-underscore
-      branch:
-        - block-quote-bold-italic-underscore
-        - no-emphasis
-    - match: (?={{bold_underscore_begin}})
-      branch_point: block-quote-bold-underscore
-      branch:
-        - block-quote-bold-underscore
-        - no-emphasis
-
-  block-quote-bold-italic-asterisk:
-    - meta_include_prototype: false
-    - match: '{{bold_italic_asterisk_begin}}'
-      captures:
-        1: punctuation.definition.bold.begin.markdown
-        2: markup.italic.markdown punctuation.definition.italic.begin.markdown
-        3: punctuation.definition.bold.begin.markdown
-        4: markup.italic.markdown punctuation.definition.italic.begin.markdown
-      set: block-quote-bold-italic-asterisk-body
-
-  block-quote-bold-italic-asterisk-body:
-    - meta_scope: markup.bold.markdown
-    - meta_content_scope: markup.italic.markdown
-    - include: block-quote-bold-italic-asterisk-fail
-    - include: bold-italic-asterisk-end
-    - match: '{{bold_asterisk_end}}'
-      scope: markup.italic.markdown punctuation.definition.bold.end.markdown
-      set: block-quote-italic-after-bold-italic-asterisk-body
-    - match: '{{italic_asterisk_end}}'
-      scope: markup.italic.markdown punctuation.definition.italic.end.markdown
-      set: block-quote-bold-after-bold-italic-asterisk-body
-    - include: block-quote-emphasis-content
-    - include: block-quote-highlight
-    - include: block-quote-strikethrough
-
-  block-quote-bold-after-bold-italic-asterisk-body:
-    - meta_content_scope: markup.bold.markdown
-    - include: block-quote-bold-italic-asterisk-fail
-    - include: bold-after-bold-italic-asterisk-end
-    - include: block-quote-bold-content
-
-  block-quote-italic-after-bold-italic-asterisk-body:
-    - meta_content_scope: markup.italic.markdown
-    - include: block-quote-bold-italic-asterisk-fail
-    - include: italic-after-bold-italic-asterisk-end
-    - include: block-quote-italic-content
-
-  block-quote-bold-italic-asterisk-fail:
-    - match: '{{block_quote_emphasis_end}}'
-      fail: block-quote-bold-italic-asterisk
-
-  block-quote-bold-italic-underscore:
-    - meta_include_prototype: false
-    - match: '{{bold_italic_underscore_begin}}'
-      captures:
-        1: punctuation.definition.bold.begin.markdown
-        2: markup.italic.markdown punctuation.definition.italic.begin.markdown
-      set: block-quote-bold-italic-underscore-body
-
-  block-quote-bold-italic-underscore-body:
-    - meta_scope: markup.bold.markdown
-    - meta_content_scope: markup.italic.markdown
-    - include: block-quote-bold-italic-underscore-fail
-    - include: bold-italic-underscore-end
-    - match: __\b
-      scope: markup.italic.markdown punctuation.definition.bold.end.markdown
-      set: block-quote-italic-after-bold-italic-underscore-body
-    - match: _\b
-      scope: markup.italic.markdown punctuation.definition.italic.end.markdown
-      set: block-quote-bold-after-bold-italic-underscore-body
-    - include: block-quote-emphasis-content
-    - include: block-quote-highlight
-    - include: block-quote-strikethrough
-
-  block-quote-bold-after-bold-italic-underscore-body:
-    - meta_content_scope: markup.bold.markdown
-    - include: block-quote-bold-italic-underscore-fail
-    - include: bold-after-bold-italic-underscore-end
-    - include: block-quote-bold-content
-
-  block-quote-italic-after-bold-italic-underscore-body:
-    - meta_content_scope: markup.italic.markdown
-    - include: block-quote-bold-italic-underscore-fail
-    - include: italic-after-bold-italic-underscore-end
-    - include: block-quote-italic-content
-
-  block-quote-bold-italic-underscore-fail:
-    - match: '{{block_quote_emphasis_end}}'
-      fail: block-quote-bold-italic-underscore
-
-  block-quote-bold-asterisk:
-    - meta_include_prototype: false
-    - match: '{{bold_asterisk_begin}}'
-      scope: punctuation.definition.bold.begin.markdown
-      set: block-quote-bold-asterisk-body
-
-  block-quote-bold-asterisk-body:
-    - meta_scope: markup.bold.markdown
-    - include: block-quote-bold-asterisk-fail
-    - include: bold-asterisk-end
-    - include: block-quote-bold-content
-
-  block-quote-bold-asterisk-fail:
-    - match: '{{block_quote_emphasis_end}}'
-      fail: block-quote-bold-asterisk
-
-  block-quote-bold-underscore:
-    - meta_include_prototype: false
-    - match: '{{bold_underscore_begin}}'
-      scope: punctuation.definition.bold.begin.markdown
-      set: block-quote-bold-underscore-body
-
-  block-quote-bold-underscore-body:
-    - meta_scope: markup.bold.markdown
-    - include: block-quote-bold-underscore-fail
-    - include: bold-underscore-end
-    - include: block-quote-bold-content
-
-  block-quote-bold-underscore-fail:
-    - match: '{{block_quote_emphasis_end}}'
-      fail: block-quote-bold-underscore
-
-  block-quote-bold-content:
-    - include: block-quote-emphasis-content
-    - include: block-quote-italic
-    - include: block-quote-highlight
-    - include: block-quote-strikethrough
-
-  block-quote-italic:
-    - include: block-quote-italic-branches
-    - match: '[*_]+'
-
-  block-quote-italic-branches:
-    - match: (?={{italic_asterisk_begin}})
-      branch_point: block-quote-italic-asterisk
-      branch:
-        - block-quote-italic-asterisk
-        - no-emphasis
-    - match: (?={{italic_underscore_begin}})
-      branch_point: block-quote-italic-underscore
-      branch:
-        - block-quote-italic-underscore
-        - no-emphasis
-
-  block-quote-italic-asterisk:
-    - meta_include_prototype: false
-    - match: '{{italic_asterisk_begin}}'
-      scope: punctuation.definition.italic.begin.markdown
-      set: block-quote-italic-asterisk-body
-
-  block-quote-italic-asterisk-body:
-    - meta_scope: markup.italic.markdown
-    - include: block-quote-italic-asterisk-fail
-    - include: italic-asterisk-end
-    - include: block-quote-italic-content
-
-  block-quote-italic-asterisk-fail:
-    - match: '{{block_quote_emphasis_end}}'
-      fail: block-quote-italic-asterisk
-
-  block-quote-italic-underscore:
-    - meta_include_prototype: false
-    - match: '{{italic_underscore_begin}}'
-      scope: punctuation.definition.italic.begin.markdown
-      set: block-quote-italic-underscore-body
-
-  block-quote-italic-underscore-body:
-    - meta_scope: markup.italic.markdown
-    - include: block-quote-italic-underscore-fail
-    - include: italic-underscore-end
-    - include: block-quote-italic-content
-
-  block-quote-italic-underscore-fail:
-    - match: '{{block_quote_emphasis_end}}'
-      fail: block-quote-italic-underscore
-
-  block-quote-italic-content:
-    - include: block-quote-emphasis-content
-    - include: block-quote-bold
-    - include: block-quote-italic-branches
-    - include: block-quote-highlight
-    - include: block-quote-strikethrough
-
-  block-quote-highlight:
-    # https://github.github.com/gfm/#strikethrough-extension-
-    - match: (?={{highlight_begin}})
-      branch_point: block-quote-highlight-equal
-      branch:
-        - block-quote-highlight-equal
-        - no-highlight
-    - match: =+(?![=>\s])  # any number of = not looking like =>
-
-  block-quote-highlight-equal:
-    - meta_include_prototype: false
-    - match: '{{highlight_begin}}'
-      scope: punctuation.definition.highlight.begin.markdown
-      set: block-quote-highlight-equal-body
-
-  block-quote-highlight-equal-body:
-    - meta_scope: markup.highlight.markdown
-    - include: block-quote-highlight-equal-fail
-    - include: highlight-equal-end
-    - include: block-quote-emphasis-content
-    - include: block-quote-bold
-    - include: block-quote-italic
-
-  block-quote-highlight-equal-fail:
-    - match: '{{block_quote_emphasis_end}}'
-      fail: block-quote-highlight-equal
-
-  block-quote-strikethrough:
-    # https://github.github.com/gfm/#strikethrough-extension-
-    - match: (?={{strikethrough_begin}})
-      branch_point: block-quote-strikethrough-tilde
-      branch:
-        - block-quote-strikethrough-tilde
-        - no-strikethrough
-    - match: ~+(?![~}>\s])  # any number of ~ not looking like ~> or ~~}
-
-  block-quote-strikethrough-tilde:
-    - meta_include_prototype: false
-    - match: '{{strikethrough_begin}}'  # 2x ~ but no ~> or ~~}
-      scope: punctuation.definition.strikethrough.begin.markdown
-      set: block-quote-strikethrough-tilde-body
-
-  block-quote-strikethrough-tilde-body:
-    - meta_scope: markup.strikethrough.markdown-gfm
-    - include: block-quote-strikethrough-tilde-fail
-    - include: strikethrough-tilde-end
-    - include: block-quote-emphasis-content
-    - include: block-quote-bold
-    - include: block-quote-italic
-
-  block-quote-strikethrough-tilde-fail:
-    - match: '{{block_quote_emphasis_end}}'
-      fail: block-quote-strikethrough-tilde
-
-  block-quote-emphasis-content:
-    - include: block-quote-punctuation-content
-    - include: emphasis-inline-common
-
-###[ GENERATED: BLOCK QUOTE NESTED EMPHASIS ]#################################
-
-  block-quote-nested-inlines:
-    - include: hard-line-breaks
-    - include: block-quote-nested-emphasis
-    - include: inline-common
-
-  block-quote-nested-emphasis:
-    - include: block-quote-nested-bold
-    - include: block-quote-nested-italic
-    - include: block-quote-nested-highlight
-    - include: block-quote-nested-strikethrough
-
-  block-quote-nested-bold:
-    # https://spec.commonmark.org/0.31.2/#emphasis-and-strong-emphasis
-    - match: (?={{bold_italic_asterisk_begin}})
-      branch_point: block-quote-nested-bold-italic-asterisk
-      branch:
-        - block-quote-nested-bold-italic-asterisk
-        - no-emphasis
-    - match: (?={{bold_asterisk_begin}})
-      branch_point: block-quote-nested-bold-asterisk
-      branch:
-        - block-quote-nested-bold-asterisk
-        - no-emphasis
-    - match: (?={{bold_italic_underscore_begin}})
-      branch_point: block-quote-nested-bold-italic-underscore
-      branch:
-        - block-quote-nested-bold-italic-underscore
-        - no-emphasis
-    - match: (?={{bold_underscore_begin}})
-      branch_point: block-quote-nested-bold-underscore
-      branch:
-        - block-quote-nested-bold-underscore
-        - no-emphasis
-
-  block-quote-nested-bold-italic-asterisk:
-    - meta_include_prototype: false
-    - match: '{{bold_italic_asterisk_begin}}'
-      captures:
-        1: punctuation.definition.bold.begin.markdown
-        2: markup.italic.markdown punctuation.definition.italic.begin.markdown
-        3: punctuation.definition.bold.begin.markdown
-        4: markup.italic.markdown punctuation.definition.italic.begin.markdown
-      set: block-quote-nested-bold-italic-asterisk-body
-
-  block-quote-nested-bold-italic-asterisk-body:
-    - meta_scope: markup.bold.markdown
-    - meta_content_scope: markup.italic.markdown
-    - include: block-quote-nested-bold-italic-asterisk-fail
-    - include: bold-italic-asterisk-end
-    - match: '{{bold_asterisk_end}}'
-      scope: markup.italic.markdown punctuation.definition.bold.end.markdown
-      set: block-quote-nested-italic-after-bold-italic-asterisk-body
-    - match: '{{italic_asterisk_end}}'
-      scope: markup.italic.markdown punctuation.definition.italic.end.markdown
-      set: block-quote-nested-bold-after-bold-italic-asterisk-body
-    - include: block-quote-nested-emphasis-content
-    - include: block-quote-nested-highlight
-    - include: block-quote-nested-strikethrough
-
-  block-quote-nested-bold-after-bold-italic-asterisk-body:
-    - meta_content_scope: markup.bold.markdown
-    - include: block-quote-nested-bold-italic-asterisk-fail
-    - include: bold-after-bold-italic-asterisk-end
-    - include: block-quote-nested-bold-content
-
-  block-quote-nested-italic-after-bold-italic-asterisk-body:
-    - meta_content_scope: markup.italic.markdown
-    - include: block-quote-nested-bold-italic-asterisk-fail
-    - include: italic-after-bold-italic-asterisk-end
-    - include: block-quote-nested-italic-content
-
-  block-quote-nested-bold-italic-asterisk-fail:
-    - match: '{{block_quote_nested_emphasis_end}}'
-      fail: block-quote-nested-bold-italic-asterisk
-
-  block-quote-nested-bold-italic-underscore:
-    - meta_include_prototype: false
-    - match: '{{bold_italic_underscore_begin}}'
-      captures:
-        1: punctuation.definition.bold.begin.markdown
-        2: markup.italic.markdown punctuation.definition.italic.begin.markdown
-      set: block-quote-nested-bold-italic-underscore-body
-
-  block-quote-nested-bold-italic-underscore-body:
-    - meta_scope: markup.bold.markdown
-    - meta_content_scope: markup.italic.markdown
-    - include: block-quote-nested-bold-italic-underscore-fail
-    - include: bold-italic-underscore-end
-    - match: __\b
-      scope: markup.italic.markdown punctuation.definition.bold.end.markdown
-      set: block-quote-nested-italic-after-bold-italic-underscore-body
-    - match: _\b
-      scope: markup.italic.markdown punctuation.definition.italic.end.markdown
-      set: block-quote-nested-bold-after-bold-italic-underscore-body
-    - include: block-quote-nested-emphasis-content
-    - include: block-quote-nested-highlight
-    - include: block-quote-nested-strikethrough
-
-  block-quote-nested-bold-after-bold-italic-underscore-body:
-    - meta_content_scope: markup.bold.markdown
-    - include: block-quote-nested-bold-italic-underscore-fail
-    - include: bold-after-bold-italic-underscore-end
-    - include: block-quote-nested-bold-content
-
-  block-quote-nested-italic-after-bold-italic-underscore-body:
-    - meta_content_scope: markup.italic.markdown
-    - include: block-quote-nested-bold-italic-underscore-fail
-    - include: italic-after-bold-italic-underscore-end
-    - include: block-quote-nested-italic-content
-
-  block-quote-nested-bold-italic-underscore-fail:
-    - match: '{{block_quote_nested_emphasis_end}}'
-      fail: block-quote-nested-bold-italic-underscore
-
-  block-quote-nested-bold-asterisk:
-    - meta_include_prototype: false
-    - match: '{{bold_asterisk_begin}}'
-      scope: punctuation.definition.bold.begin.markdown
-      set: block-quote-nested-bold-asterisk-body
-
-  block-quote-nested-bold-asterisk-body:
-    - meta_scope: markup.bold.markdown
-    - include: block-quote-nested-bold-asterisk-fail
-    - include: bold-asterisk-end
-    - include: block-quote-nested-bold-content
-
-  block-quote-nested-bold-asterisk-fail:
-    - match: '{{block_quote_nested_emphasis_end}}'
-      fail: block-quote-nested-bold-asterisk
-
-  block-quote-nested-bold-underscore:
-    - meta_include_prototype: false
-    - match: '{{bold_underscore_begin}}'
-      scope: punctuation.definition.bold.begin.markdown
-      set: block-quote-nested-bold-underscore-body
-
-  block-quote-nested-bold-underscore-body:
-    - meta_scope: markup.bold.markdown
-    - include: block-quote-nested-bold-underscore-fail
-    - include: bold-underscore-end
-    - include: block-quote-nested-bold-content
-
-  block-quote-nested-bold-underscore-fail:
-    - match: '{{block_quote_nested_emphasis_end}}'
-      fail: block-quote-nested-bold-underscore
-
-  block-quote-nested-bold-content:
-    - include: block-quote-nested-emphasis-content
-    - include: block-quote-nested-italic
-    - include: block-quote-nested-highlight
-    - include: block-quote-nested-strikethrough
-
-  block-quote-nested-italic:
-    - include: block-quote-nested-italic-branches
-    - match: '[*_]+'
-
-  block-quote-nested-italic-branches:
-    - match: (?={{italic_asterisk_begin}})
-      branch_point: block-quote-nested-italic-asterisk
-      branch:
-        - block-quote-nested-italic-asterisk
-        - no-emphasis
-    - match: (?={{italic_underscore_begin}})
-      branch_point: block-quote-nested-italic-underscore
-      branch:
-        - block-quote-nested-italic-underscore
-        - no-emphasis
-
-  block-quote-nested-italic-asterisk:
-    - meta_include_prototype: false
-    - match: '{{italic_asterisk_begin}}'
-      scope: punctuation.definition.italic.begin.markdown
-      set: block-quote-nested-italic-asterisk-body
-
-  block-quote-nested-italic-asterisk-body:
-    - meta_scope: markup.italic.markdown
-    - include: block-quote-nested-italic-asterisk-fail
-    - include: italic-asterisk-end
-    - include: block-quote-nested-italic-content
-
-  block-quote-nested-italic-asterisk-fail:
-    - match: '{{block_quote_nested_emphasis_end}}'
-      fail: block-quote-nested-italic-asterisk
-
-  block-quote-nested-italic-underscore:
-    - meta_include_prototype: false
-    - match: '{{italic_underscore_begin}}'
-      scope: punctuation.definition.italic.begin.markdown
-      set: block-quote-nested-italic-underscore-body
-
-  block-quote-nested-italic-underscore-body:
-    - meta_scope: markup.italic.markdown
-    - include: block-quote-nested-italic-underscore-fail
-    - include: italic-underscore-end
-    - include: block-quote-nested-italic-content
-
-  block-quote-nested-italic-underscore-fail:
-    - match: '{{block_quote_nested_emphasis_end}}'
-      fail: block-quote-nested-italic-underscore
-
-  block-quote-nested-italic-content:
-    - include: block-quote-nested-emphasis-content
-    - include: block-quote-nested-bold
-    - include: block-quote-nested-italic-branches
-    - include: block-quote-nested-highlight
-    - include: block-quote-nested-strikethrough
-
-  block-quote-nested-highlight:
-    # https://github.github.com/gfm/#strikethrough-extension-
-    - match: (?={{highlight_begin}})
-      branch_point: block-quote-nested-highlight-equal
-      branch:
-        - block-quote-nested-highlight-equal
-        - no-highlight
-    - match: =+(?![=>\s])  # any number of = not looking like =>
-
-  block-quote-nested-highlight-equal:
-    - meta_include_prototype: false
-    - match: '{{highlight_begin}}'
-      scope: punctuation.definition.highlight.begin.markdown
-      set: block-quote-nested-highlight-equal-body
-
-  block-quote-nested-highlight-equal-body:
-    - meta_scope: markup.highlight.markdown
-    - include: block-quote-nested-highlight-equal-fail
-    - include: highlight-equal-end
-    - include: block-quote-nested-emphasis-content
-    - include: block-quote-nested-bold
-    - include: block-quote-nested-italic
-
-  block-quote-nested-highlight-equal-fail:
-    - match: '{{block_quote_nested_emphasis_end}}'
-      fail: block-quote-nested-highlight-equal
-
-  block-quote-nested-strikethrough:
-    # https://github.github.com/gfm/#strikethrough-extension-
-    - match: (?={{strikethrough_begin}})
-      branch_point: block-quote-nested-strikethrough-tilde
-      branch:
-        - block-quote-nested-strikethrough-tilde
-        - no-strikethrough
-    - match: ~+(?![~}>\s])  # any number of ~ not looking like ~> or ~~}
-
-  block-quote-nested-strikethrough-tilde:
-    - meta_include_prototype: false
-    - match: '{{strikethrough_begin}}'  # 2x ~ but no ~> or ~~}
-      scope: punctuation.definition.strikethrough.begin.markdown
-      set: block-quote-nested-strikethrough-tilde-body
-
-  block-quote-nested-strikethrough-tilde-body:
-    - meta_scope: markup.strikethrough.markdown-gfm
-    - include: block-quote-nested-strikethrough-tilde-fail
-    - include: strikethrough-tilde-end
-    - include: block-quote-nested-emphasis-content
-    - include: block-quote-nested-bold
-    - include: block-quote-nested-italic
-
-  block-quote-nested-strikethrough-tilde-fail:
-    - match: '{{block_quote_nested_emphasis_end}}'
-      fail: block-quote-nested-strikethrough-tilde
-
-  block-quote-nested-emphasis-content:
-    - include: block-quote-nested-punctuation-content
-    - include: emphasis-inline-common
-
-###[ GENERATED: BLOCK QUOTE FOOTNOTE EMPHASIS ]###############################
-
-  block-quote-footnote-emphasis:
-    - include: block-quote-footnote-bold
-    - include: block-quote-footnote-italic
-    - include: block-quote-footnote-highlight
-    - include: block-quote-footnote-strikethrough
-
-  block-quote-footnote-bold:
-    # https://spec.commonmark.org/0.31.2/#emphasis-and-strong-emphasis
-    - match: (?={{bold_italic_asterisk_begin}})
-      branch_point: block-quote-footnote-bold-italic-asterisk
-      branch:
-        - block-quote-footnote-bold-italic-asterisk
-        - no-emphasis
-    - match: (?={{bold_asterisk_begin}})
-      branch_point: block-quote-footnote-bold-asterisk
-      branch:
-        - block-quote-footnote-bold-asterisk
-        - no-emphasis
-    - match: (?={{bold_italic_underscore_begin}})
-      branch_point: block-quote-footnote-bold-italic-underscore
-      branch:
-        - block-quote-footnote-bold-italic-underscore
-        - no-emphasis
-    - match: (?={{bold_underscore_begin}})
-      branch_point: block-quote-footnote-bold-underscore
-      branch:
-        - block-quote-footnote-bold-underscore
-        - no-emphasis
-
-  block-quote-footnote-bold-italic-asterisk:
-    - meta_include_prototype: false
-    - match: '{{bold_italic_asterisk_begin}}'
-      captures:
-        1: punctuation.definition.bold.begin.markdown
-        2: markup.italic.markdown punctuation.definition.italic.begin.markdown
-        3: punctuation.definition.bold.begin.markdown
-        4: markup.italic.markdown punctuation.definition.italic.begin.markdown
-      set: block-quote-footnote-bold-italic-asterisk-body
-
-  block-quote-footnote-bold-italic-asterisk-body:
-    - meta_scope: markup.bold.markdown
-    - meta_content_scope: markup.italic.markdown
-    - include: block-quote-footnote-bold-italic-asterisk-fail
-    - include: bold-italic-asterisk-end
-    - match: '{{bold_asterisk_end}}'
-      scope: markup.italic.markdown punctuation.definition.bold.end.markdown
-      set: block-quote-footnote-italic-after-bold-italic-asterisk-body
-    - match: '{{italic_asterisk_end}}'
-      scope: markup.italic.markdown punctuation.definition.italic.end.markdown
-      set: block-quote-footnote-bold-after-bold-italic-asterisk-body
-    - include: block-quote-footnote-emphasis-content
-    - include: block-quote-footnote-highlight
-    - include: block-quote-footnote-strikethrough
-
-  block-quote-footnote-bold-after-bold-italic-asterisk-body:
-    - meta_content_scope: markup.bold.markdown
-    - include: block-quote-footnote-bold-italic-asterisk-fail
-    - include: bold-after-bold-italic-asterisk-end
-    - include: block-quote-footnote-bold-content
-
-  block-quote-footnote-italic-after-bold-italic-asterisk-body:
-    - meta_content_scope: markup.italic.markdown
-    - include: block-quote-footnote-bold-italic-asterisk-fail
-    - include: italic-after-bold-italic-asterisk-end
-    - include: block-quote-footnote-italic-content
-
-  block-quote-footnote-bold-italic-asterisk-fail:
-    - match: '{{block_quote_footnote_emphasis_end}}'
-      fail: block-quote-footnote-bold-italic-asterisk
-
-  block-quote-footnote-bold-italic-underscore:
-    - meta_include_prototype: false
-    - match: '{{bold_italic_underscore_begin}}'
-      captures:
-        1: punctuation.definition.bold.begin.markdown
-        2: markup.italic.markdown punctuation.definition.italic.begin.markdown
-      set: block-quote-footnote-bold-italic-underscore-body
-
-  block-quote-footnote-bold-italic-underscore-body:
-    - meta_scope: markup.bold.markdown
-    - meta_content_scope: markup.italic.markdown
-    - include: block-quote-footnote-bold-italic-underscore-fail
-    - include: bold-italic-underscore-end
-    - match: __\b
-      scope: markup.italic.markdown punctuation.definition.bold.end.markdown
-      set: block-quote-footnote-italic-after-bold-italic-underscore-body
-    - match: _\b
-      scope: markup.italic.markdown punctuation.definition.italic.end.markdown
-      set: block-quote-footnote-bold-after-bold-italic-underscore-body
-    - include: block-quote-footnote-emphasis-content
-    - include: block-quote-footnote-highlight
-    - include: block-quote-footnote-strikethrough
-
-  block-quote-footnote-bold-after-bold-italic-underscore-body:
-    - meta_content_scope: markup.bold.markdown
-    - include: block-quote-footnote-bold-italic-underscore-fail
-    - include: bold-after-bold-italic-underscore-end
-    - include: block-quote-footnote-bold-content
-
-  block-quote-footnote-italic-after-bold-italic-underscore-body:
-    - meta_content_scope: markup.italic.markdown
-    - include: block-quote-footnote-bold-italic-underscore-fail
-    - include: italic-after-bold-italic-underscore-end
-    - include: block-quote-footnote-italic-content
-
-  block-quote-footnote-bold-italic-underscore-fail:
-    - match: '{{block_quote_footnote_emphasis_end}}'
-      fail: block-quote-footnote-bold-italic-underscore
-
-  block-quote-footnote-bold-asterisk:
-    - meta_include_prototype: false
-    - match: '{{bold_asterisk_begin}}'
-      scope: punctuation.definition.bold.begin.markdown
-      set: block-quote-footnote-bold-asterisk-body
-
-  block-quote-footnote-bold-asterisk-body:
-    - meta_scope: markup.bold.markdown
-    - include: block-quote-footnote-bold-asterisk-fail
-    - include: bold-asterisk-end
-    - include: block-quote-footnote-bold-content
-
-  block-quote-footnote-bold-asterisk-fail:
-    - match: '{{block_quote_footnote_emphasis_end}}'
-      fail: block-quote-footnote-bold-asterisk
-
-  block-quote-footnote-bold-underscore:
-    - meta_include_prototype: false
-    - match: '{{bold_underscore_begin}}'
-      scope: punctuation.definition.bold.begin.markdown
-      set: block-quote-footnote-bold-underscore-body
-
-  block-quote-footnote-bold-underscore-body:
-    - meta_scope: markup.bold.markdown
-    - include: block-quote-footnote-bold-underscore-fail
-    - include: bold-underscore-end
-    - include: block-quote-footnote-bold-content
-
-  block-quote-footnote-bold-underscore-fail:
-    - match: '{{block_quote_footnote_emphasis_end}}'
-      fail: block-quote-footnote-bold-underscore
-
-  block-quote-footnote-bold-content:
-    - include: block-quote-footnote-emphasis-content
-    - include: block-quote-footnote-italic
-    - include: block-quote-footnote-highlight
-    - include: block-quote-footnote-strikethrough
-
-  block-quote-footnote-italic:
-    - include: block-quote-footnote-italic-branches
-    - match: '[*_]+'
-
-  block-quote-footnote-italic-branches:
-    - match: (?={{italic_asterisk_begin}})
-      branch_point: block-quote-footnote-italic-asterisk
-      branch:
-        - block-quote-footnote-italic-asterisk
-        - no-emphasis
-    - match: (?={{italic_underscore_begin}})
-      branch_point: block-quote-footnote-italic-underscore
-      branch:
-        - block-quote-footnote-italic-underscore
-        - no-emphasis
-
-  block-quote-footnote-italic-asterisk:
-    - meta_include_prototype: false
-    - match: '{{italic_asterisk_begin}}'
-      scope: punctuation.definition.italic.begin.markdown
-      set: block-quote-footnote-italic-asterisk-body
-
-  block-quote-footnote-italic-asterisk-body:
-    - meta_scope: markup.italic.markdown
-    - include: block-quote-footnote-italic-asterisk-fail
-    - include: italic-asterisk-end
-    - include: block-quote-footnote-italic-content
-
-  block-quote-footnote-italic-asterisk-fail:
-    - match: '{{block_quote_footnote_emphasis_end}}'
-      fail: block-quote-footnote-italic-asterisk
-
-  block-quote-footnote-italic-underscore:
-    - meta_include_prototype: false
-    - match: '{{italic_underscore_begin}}'
-      scope: punctuation.definition.italic.begin.markdown
-      set: block-quote-footnote-italic-underscore-body
-
-  block-quote-footnote-italic-underscore-body:
-    - meta_scope: markup.italic.markdown
-    - include: block-quote-footnote-italic-underscore-fail
-    - include: italic-underscore-end
-    - include: block-quote-footnote-italic-content
-
-  block-quote-footnote-italic-underscore-fail:
-    - match: '{{block_quote_footnote_emphasis_end}}'
-      fail: block-quote-footnote-italic-underscore
-
-  block-quote-footnote-italic-content:
-    - include: block-quote-footnote-emphasis-content
-    - include: block-quote-footnote-bold
-    - include: block-quote-footnote-italic-branches
-    - include: block-quote-footnote-highlight
-    - include: block-quote-footnote-strikethrough
-
-  block-quote-footnote-highlight:
-    # https://github.github.com/gfm/#strikethrough-extension-
-    - match: (?={{highlight_begin}})
-      branch_point: block-quote-footnote-highlight-equal
-      branch:
-        - block-quote-footnote-highlight-equal
-        - no-highlight
-    - match: =+(?![=>\s])  # any number of = not looking like =>
-
-  block-quote-footnote-highlight-equal:
-    - meta_include_prototype: false
-    - match: '{{highlight_begin}}'
-      scope: punctuation.definition.highlight.begin.markdown
-      set: block-quote-footnote-highlight-equal-body
-
-  block-quote-footnote-highlight-equal-body:
-    - meta_scope: markup.highlight.markdown
-    - include: block-quote-footnote-highlight-equal-fail
-    - include: highlight-equal-end
-    - include: block-quote-footnote-emphasis-content
-    - include: block-quote-footnote-bold
-    - include: block-quote-footnote-italic
-
-  block-quote-footnote-highlight-equal-fail:
-    - match: '{{block_quote_footnote_emphasis_end}}'
-      fail: block-quote-footnote-highlight-equal
-
-  block-quote-footnote-strikethrough:
-    # https://github.github.com/gfm/#strikethrough-extension-
-    - match: (?={{strikethrough_begin}})
-      branch_point: block-quote-footnote-strikethrough-tilde
-      branch:
-        - block-quote-footnote-strikethrough-tilde
-        - no-strikethrough
-    - match: ~+(?![~}>\s])  # any number of ~ not looking like ~> or ~~}
-
-  block-quote-footnote-strikethrough-tilde:
-    - meta_include_prototype: false
-    - match: '{{strikethrough_begin}}'  # 2x ~ but no ~> or ~~}
-      scope: punctuation.definition.strikethrough.begin.markdown
-      set: block-quote-footnote-strikethrough-tilde-body
-
-  block-quote-footnote-strikethrough-tilde-body:
-    - meta_scope: markup.strikethrough.markdown-gfm
-    - include: block-quote-footnote-strikethrough-tilde-fail
-    - include: strikethrough-tilde-end
-    - include: block-quote-footnote-emphasis-content
-    - include: block-quote-footnote-bold
-    - include: block-quote-footnote-italic
-
-  block-quote-footnote-strikethrough-tilde-fail:
-    - match: '{{block_quote_footnote_emphasis_end}}'
-      fail: block-quote-footnote-strikethrough-tilde
-
-  block-quote-footnote-emphasis-content:
-    - include: block-quote-punctuation-content
-    - include: emphasis-inline-common
-
-###[ GENERATED: LIST EMPHASIS ]###############################################
-
-  list-inlines:
-    - include: hard-line-breaks
-    - include: list-emphasis
-    - include: inline-common
-
-  list-emphasis:
-    - include: list-bold
-    - include: list-italic
-    - include: list-highlight
-    - include: list-strikethrough
-
-  list-bold:
-    # https://spec.commonmark.org/0.31.2/#emphasis-and-strong-emphasis
-    - match: (?={{bold_italic_asterisk_begin}})
-      branch_point: list-bold-italic-asterisk
-      branch:
-        - list-bold-italic-asterisk
-        - no-emphasis
-    - match: (?={{bold_asterisk_begin}})
-      branch_point: list-bold-asterisk
-      branch:
-        - list-bold-asterisk
-        - no-emphasis
-    - match: (?={{bold_italic_underscore_begin}})
-      branch_point: list-bold-italic-underscore
-      branch:
-        - list-bold-italic-underscore
-        - no-emphasis
-    - match: (?={{bold_underscore_begin}})
-      branch_point: list-bold-underscore
-      branch:
-        - list-bold-underscore
-        - no-emphasis
-
-  list-bold-italic-asterisk:
-    - meta_include_prototype: false
-    - match: '{{bold_italic_asterisk_begin}}'
-      captures:
-        1: punctuation.definition.bold.begin.markdown
-        2: markup.italic.markdown punctuation.definition.italic.begin.markdown
-        3: punctuation.definition.bold.begin.markdown
-        4: markup.italic.markdown punctuation.definition.italic.begin.markdown
-      set: list-bold-italic-asterisk-body
-
-  list-bold-italic-asterisk-body:
-    - meta_scope: markup.bold.markdown
-    - meta_content_scope: markup.italic.markdown
-    - include: list-bold-italic-asterisk-fail
-    - include: bold-italic-asterisk-end
-    - match: '{{bold_asterisk_end}}'
-      scope: markup.italic.markdown punctuation.definition.bold.end.markdown
-      set: list-italic-after-bold-italic-asterisk-body
-    - match: '{{italic_asterisk_end}}'
-      scope: markup.italic.markdown punctuation.definition.italic.end.markdown
-      set: list-bold-after-bold-italic-asterisk-body
-    - include: list-emphasis-content
-    - include: list-highlight
-    - include: list-strikethrough
-
-  list-bold-after-bold-italic-asterisk-body:
-    - meta_content_scope: markup.bold.markdown
-    - include: list-bold-italic-asterisk-fail
-    - include: bold-after-bold-italic-asterisk-end
-    - include: list-bold-content
-
-  list-italic-after-bold-italic-asterisk-body:
-    - meta_content_scope: markup.italic.markdown
-    - include: list-bold-italic-asterisk-fail
-    - include: italic-after-bold-italic-asterisk-end
-    - include: list-italic-content
-
-  list-bold-italic-asterisk-fail:
-    - match: '{{list_emphasis_end}}'
-      fail: list-bold-italic-asterisk
-
-  list-bold-italic-underscore:
-    - meta_include_prototype: false
-    - match: '{{bold_italic_underscore_begin}}'
-      captures:
-        1: punctuation.definition.bold.begin.markdown
-        2: markup.italic.markdown punctuation.definition.italic.begin.markdown
-      set: list-bold-italic-underscore-body
-
-  list-bold-italic-underscore-body:
-    - meta_scope: markup.bold.markdown
-    - meta_content_scope: markup.italic.markdown
-    - include: list-bold-italic-underscore-fail
-    - include: bold-italic-underscore-end
-    - match: __\b
-      scope: markup.italic.markdown punctuation.definition.bold.end.markdown
-      set: list-italic-after-bold-italic-underscore-body
-    - match: _\b
-      scope: markup.italic.markdown punctuation.definition.italic.end.markdown
-      set: list-bold-after-bold-italic-underscore-body
-    - include: list-emphasis-content
-    - include: list-highlight
-    - include: list-strikethrough
-
-  list-bold-after-bold-italic-underscore-body:
-    - meta_content_scope: markup.bold.markdown
-    - include: list-bold-italic-underscore-fail
-    - include: bold-after-bold-italic-underscore-end
-    - include: list-bold-content
-
-  list-italic-after-bold-italic-underscore-body:
-    - meta_content_scope: markup.italic.markdown
-    - include: list-bold-italic-underscore-fail
-    - include: italic-after-bold-italic-underscore-end
-    - include: list-italic-content
-
-  list-bold-italic-underscore-fail:
-    - match: '{{list_emphasis_end}}'
-      fail: list-bold-italic-underscore
-
-  list-bold-asterisk:
-    - meta_include_prototype: false
-    - match: '{{bold_asterisk_begin}}'
-      scope: punctuation.definition.bold.begin.markdown
-      set: list-bold-asterisk-body
-
-  list-bold-asterisk-body:
-    - meta_scope: markup.bold.markdown
-    - include: list-bold-asterisk-fail
-    - include: bold-asterisk-end
-    - include: list-bold-content
-
-  list-bold-asterisk-fail:
-    - match: '{{list_emphasis_end}}'
-      fail: list-bold-asterisk
-
-  list-bold-underscore:
-    - meta_include_prototype: false
-    - match: '{{bold_underscore_begin}}'
-      scope: punctuation.definition.bold.begin.markdown
-      set: list-bold-underscore-body
-
-  list-bold-underscore-body:
-    - meta_scope: markup.bold.markdown
-    - include: list-bold-underscore-fail
-    - include: bold-underscore-end
-    - include: list-bold-content
-
-  list-bold-underscore-fail:
-    - match: '{{list_emphasis_end}}'
-      fail: list-bold-underscore
-
-  list-bold-content:
-    - include: list-emphasis-content
-    - include: list-italic
-    - include: list-highlight
-    - include: list-strikethrough
-
-  list-italic:
-    - include: list-italic-branches
-    - match: '[*_]+'
-
-  list-italic-branches:
-    - match: (?={{italic_asterisk_begin}})
-      branch_point: list-italic-asterisk
-      branch:
-        - list-italic-asterisk
-        - no-emphasis
-    - match: (?={{italic_underscore_begin}})
-      branch_point: list-italic-underscore
-      branch:
-        - list-italic-underscore
-        - no-emphasis
-
-  list-italic-asterisk:
-    - meta_include_prototype: false
-    - match: '{{italic_asterisk_begin}}'
-      scope: punctuation.definition.italic.begin.markdown
-      set: list-italic-asterisk-body
-
-  list-italic-asterisk-body:
-    - meta_scope: markup.italic.markdown
-    - include: list-italic-asterisk-fail
-    - include: italic-asterisk-end
-    - include: list-italic-content
-
-  list-italic-asterisk-fail:
-    - match: '{{list_emphasis_end}}'
-      fail: list-italic-asterisk
-
-  list-italic-underscore:
-    - meta_include_prototype: false
-    - match: '{{italic_underscore_begin}}'
-      scope: punctuation.definition.italic.begin.markdown
-      set: list-italic-underscore-body
-
-  list-italic-underscore-body:
-    - meta_scope: markup.italic.markdown
-    - include: list-italic-underscore-fail
-    - include: italic-underscore-end
-    - include: list-italic-content
-
-  list-italic-underscore-fail:
-    - match: '{{list_emphasis_end}}'
-      fail: list-italic-underscore
-
-  list-italic-content:
-    - include: list-emphasis-content
-    - include: list-bold
-    - include: list-italic-branches
-    - include: list-highlight
-    - include: list-strikethrough
-
-  list-highlight:
-    # https://github.github.com/gfm/#strikethrough-extension-
-    - match: (?={{highlight_begin}})
-      branch_point: list-highlight-equal
-      branch:
-        - list-highlight-equal
-        - no-highlight
-    - match: =+(?![=>\s])  # any number of = not looking like =>
-
-  list-highlight-equal:
-    - meta_include_prototype: false
-    - match: '{{highlight_begin}}'
-      scope: punctuation.definition.highlight.begin.markdown
-      set: list-highlight-equal-body
-
-  list-highlight-equal-body:
-    - meta_scope: markup.highlight.markdown
-    - include: list-highlight-equal-fail
-    - include: highlight-equal-end
-    - include: list-emphasis-content
-    - include: list-bold
-    - include: list-italic
-
-  list-highlight-equal-fail:
-    - match: '{{list_emphasis_end}}'
-      fail: list-highlight-equal
-
-  list-strikethrough:
-    # https://github.github.com/gfm/#strikethrough-extension-
-    - match: (?={{strikethrough_begin}})
-      branch_point: list-strikethrough-tilde
-      branch:
-        - list-strikethrough-tilde
-        - no-strikethrough
-    - match: ~+(?![~}>\s])  # any number of ~ not looking like ~> or ~~}
-
-  list-strikethrough-tilde:
-    - meta_include_prototype: false
-    - match: '{{strikethrough_begin}}'  # 2x ~ but no ~> or ~~}
-      scope: punctuation.definition.strikethrough.begin.markdown
-      set: list-strikethrough-tilde-body
-
-  list-strikethrough-tilde-body:
-    - meta_scope: markup.strikethrough.markdown-gfm
-    - include: list-strikethrough-tilde-fail
-    - include: strikethrough-tilde-end
-    - include: list-emphasis-content
-    - include: list-bold
-    - include: list-italic
-
-  list-strikethrough-tilde-fail:
-    - match: '{{list_emphasis_end}}'
-      fail: list-strikethrough-tilde
-
-  list-emphasis-content:
-    - include: emphasis-inline-common
-
-###[ GENERATED: FOOTNOTE EMPHASIS ]###########################################
-
-  footnote-emphasis:
-    - include: footnote-bold
-    - include: footnote-italic
-    - include: footnote-highlight
-    - include: footnote-strikethrough
-
-  footnote-bold:
-    # https://spec.commonmark.org/0.31.2/#emphasis-and-strong-emphasis
-    - match: (?={{bold_italic_asterisk_begin}})
-      branch_point: footnote-bold-italic-asterisk
-      branch:
-        - footnote-bold-italic-asterisk
-        - no-emphasis
-    - match: (?={{bold_asterisk_begin}})
-      branch_point: footnote-bold-asterisk
-      branch:
-        - footnote-bold-asterisk
-        - no-emphasis
-    - match: (?={{bold_italic_underscore_begin}})
-      branch_point: footnote-bold-italic-underscore
-      branch:
-        - footnote-bold-italic-underscore
-        - no-emphasis
-    - match: (?={{bold_underscore_begin}})
-      branch_point: footnote-bold-underscore
-      branch:
-        - footnote-bold-underscore
-        - no-emphasis
-
-  footnote-bold-italic-asterisk:
-    - meta_include_prototype: false
-    - match: '{{bold_italic_asterisk_begin}}'
-      captures:
-        1: punctuation.definition.bold.begin.markdown
-        2: markup.italic.markdown punctuation.definition.italic.begin.markdown
-        3: punctuation.definition.bold.begin.markdown
-        4: markup.italic.markdown punctuation.definition.italic.begin.markdown
-      set: footnote-bold-italic-asterisk-body
-
-  footnote-bold-italic-asterisk-body:
-    - meta_scope: markup.bold.markdown
-    - meta_content_scope: markup.italic.markdown
-    - include: footnote-bold-italic-asterisk-fail
-    - include: bold-italic-asterisk-end
-    - match: '{{bold_asterisk_end}}'
-      scope: markup.italic.markdown punctuation.definition.bold.end.markdown
-      set: footnote-italic-after-bold-italic-asterisk-body
-    - match: '{{italic_asterisk_end}}'
-      scope: markup.italic.markdown punctuation.definition.italic.end.markdown
-      set: footnote-bold-after-bold-italic-asterisk-body
-    - include: footnote-emphasis-content
-    - include: footnote-highlight
-    - include: footnote-strikethrough
-
-  footnote-bold-after-bold-italic-asterisk-body:
-    - meta_content_scope: markup.bold.markdown
-    - include: footnote-bold-italic-asterisk-fail
-    - include: bold-after-bold-italic-asterisk-end
-    - include: footnote-bold-content
-
-  footnote-italic-after-bold-italic-asterisk-body:
-    - meta_content_scope: markup.italic.markdown
-    - include: footnote-bold-italic-asterisk-fail
-    - include: italic-after-bold-italic-asterisk-end
-    - include: footnote-italic-content
-
-  footnote-bold-italic-asterisk-fail:
-    - match: '{{footnote_emphasis_end}}'
-      fail: footnote-bold-italic-asterisk
-
-  footnote-bold-italic-underscore:
-    - meta_include_prototype: false
-    - match: '{{bold_italic_underscore_begin}}'
-      captures:
-        1: punctuation.definition.bold.begin.markdown
-        2: markup.italic.markdown punctuation.definition.italic.begin.markdown
-      set: footnote-bold-italic-underscore-body
-
-  footnote-bold-italic-underscore-body:
-    - meta_scope: markup.bold.markdown
-    - meta_content_scope: markup.italic.markdown
-    - include: footnote-bold-italic-underscore-fail
-    - include: bold-italic-underscore-end
-    - match: __\b
-      scope: markup.italic.markdown punctuation.definition.bold.end.markdown
-      set: footnote-italic-after-bold-italic-underscore-body
-    - match: _\b
-      scope: markup.italic.markdown punctuation.definition.italic.end.markdown
-      set: footnote-bold-after-bold-italic-underscore-body
-    - include: footnote-emphasis-content
-    - include: footnote-highlight
-    - include: footnote-strikethrough
-
-  footnote-bold-after-bold-italic-underscore-body:
-    - meta_content_scope: markup.bold.markdown
-    - include: footnote-bold-italic-underscore-fail
-    - include: bold-after-bold-italic-underscore-end
-    - include: footnote-bold-content
-
-  footnote-italic-after-bold-italic-underscore-body:
-    - meta_content_scope: markup.italic.markdown
-    - include: footnote-bold-italic-underscore-fail
-    - include: italic-after-bold-italic-underscore-end
-    - include: footnote-italic-content
-
-  footnote-bold-italic-underscore-fail:
-    - match: '{{footnote_emphasis_end}}'
-      fail: footnote-bold-italic-underscore
-
-  footnote-bold-asterisk:
-    - meta_include_prototype: false
-    - match: '{{bold_asterisk_begin}}'
-      scope: punctuation.definition.bold.begin.markdown
-      set: footnote-bold-asterisk-body
-
-  footnote-bold-asterisk-body:
-    - meta_scope: markup.bold.markdown
-    - include: footnote-bold-asterisk-fail
-    - include: bold-asterisk-end
-    - include: footnote-bold-content
-
-  footnote-bold-asterisk-fail:
-    - match: '{{footnote_emphasis_end}}'
-      fail: footnote-bold-asterisk
-
-  footnote-bold-underscore:
-    - meta_include_prototype: false
-    - match: '{{bold_underscore_begin}}'
-      scope: punctuation.definition.bold.begin.markdown
-      set: footnote-bold-underscore-body
-
-  footnote-bold-underscore-body:
-    - meta_scope: markup.bold.markdown
-    - include: footnote-bold-underscore-fail
-    - include: bold-underscore-end
-    - include: footnote-bold-content
-
-  footnote-bold-underscore-fail:
-    - match: '{{footnote_emphasis_end}}'
-      fail: footnote-bold-underscore
-
-  footnote-bold-content:
-    - include: footnote-emphasis-content
-    - include: footnote-italic
-    - include: footnote-highlight
-    - include: footnote-strikethrough
-
-  footnote-italic:
-    - include: footnote-italic-branches
-    - match: '[*_]+'
-
-  footnote-italic-branches:
-    - match: (?={{italic_asterisk_begin}})
-      branch_point: footnote-italic-asterisk
-      branch:
-        - footnote-italic-asterisk
-        - no-emphasis
-    - match: (?={{italic_underscore_begin}})
-      branch_point: footnote-italic-underscore
-      branch:
-        - footnote-italic-underscore
-        - no-emphasis
-
-  footnote-italic-asterisk:
-    - meta_include_prototype: false
-    - match: '{{italic_asterisk_begin}}'
-      scope: punctuation.definition.italic.begin.markdown
-      set: footnote-italic-asterisk-body
-
-  footnote-italic-asterisk-body:
-    - meta_scope: markup.italic.markdown
-    - include: footnote-italic-asterisk-fail
-    - include: italic-asterisk-end
-    - include: footnote-italic-content
-
-  footnote-italic-asterisk-fail:
-    - match: '{{footnote_emphasis_end}}'
-      fail: footnote-italic-asterisk
-
-  footnote-italic-underscore:
-    - meta_include_prototype: false
-    - match: '{{italic_underscore_begin}}'
-      scope: punctuation.definition.italic.begin.markdown
-      set: footnote-italic-underscore-body
-
-  footnote-italic-underscore-body:
-    - meta_scope: markup.italic.markdown
-    - include: footnote-italic-underscore-fail
-    - include: italic-underscore-end
-    - include: footnote-italic-content
-
-  footnote-italic-underscore-fail:
-    - match: '{{footnote_emphasis_end}}'
-      fail: footnote-italic-underscore
-
-  footnote-italic-content:
-    - include: footnote-emphasis-content
-    - include: footnote-bold
-    - include: footnote-italic-branches
-    - include: footnote-highlight
-    - include: footnote-strikethrough
-
-  footnote-highlight:
-    # https://github.github.com/gfm/#strikethrough-extension-
-    - match: (?={{highlight_begin}})
-      branch_point: footnote-highlight-equal
-      branch:
-        - footnote-highlight-equal
-        - no-highlight
-    - match: =+(?![=>\s])  # any number of = not looking like =>
-
-  footnote-highlight-equal:
-    - meta_include_prototype: false
-    - match: '{{highlight_begin}}'
-      scope: punctuation.definition.highlight.begin.markdown
-      set: footnote-highlight-equal-body
-
-  footnote-highlight-equal-body:
-    - meta_scope: markup.highlight.markdown
-    - include: footnote-highlight-equal-fail
-    - include: highlight-equal-end
-    - include: footnote-emphasis-content
-    - include: footnote-bold
-    - include: footnote-italic
-
-  footnote-highlight-equal-fail:
-    - match: '{{footnote_emphasis_end}}'
-      fail: footnote-highlight-equal
-
-  footnote-strikethrough:
-    # https://github.github.com/gfm/#strikethrough-extension-
-    - match: (?={{strikethrough_begin}})
-      branch_point: footnote-strikethrough-tilde
-      branch:
-        - footnote-strikethrough-tilde
-        - no-strikethrough
-    - match: ~+(?![~}>\s])  # any number of ~ not looking like ~> or ~~}
-
-  footnote-strikethrough-tilde:
-    - meta_include_prototype: false
-    - match: '{{strikethrough_begin}}'  # 2x ~ but no ~> or ~~}
-      scope: punctuation.definition.strikethrough.begin.markdown
-      set: footnote-strikethrough-tilde-body
-
-  footnote-strikethrough-tilde-body:
-    - meta_scope: markup.strikethrough.markdown-gfm
-    - include: footnote-strikethrough-tilde-fail
-    - include: strikethrough-tilde-end
-    - include: footnote-emphasis-content
-    - include: footnote-bold
-    - include: footnote-italic
-
-  footnote-strikethrough-tilde-fail:
-    - match: '{{footnote_emphasis_end}}'
-      fail: footnote-strikethrough-tilde
-
-  footnote-emphasis-content:
-    - include: emphasis-inline-common
-
-###[ GENERATED: SINGLE LINE EMPHASIS ]########################################
-
-  line-inlines:
-    - include: hard-line-breaks
-    - include: line-emphasis
-    - include: inline-common
-
-  line-emphasis:
-    - include: line-bold
-    - include: line-italic
-    - include: line-highlight
-    - include: line-strikethrough
-
-  line-bold:
-    # https://spec.commonmark.org/0.31.2/#emphasis-and-strong-emphasis
-    - match: (?={{bold_italic_asterisk_begin}})
-      branch_point: line-bold-italic-asterisk
-      branch:
-        - line-bold-italic-asterisk
-        - no-emphasis
-    - match: (?={{bold_asterisk_begin}})
-      branch_point: line-bold-asterisk
-      branch:
-        - line-bold-asterisk
-        - no-emphasis
-    - match: (?={{bold_italic_underscore_begin}})
-      branch_point: line-bold-italic-underscore
-      branch:
-        - line-bold-italic-underscore
-        - no-emphasis
-    - match: (?={{bold_underscore_begin}})
-      branch_point: line-bold-underscore
-      branch:
-        - line-bold-underscore
-        - no-emphasis
-
-  line-bold-italic-asterisk:
-    - meta_include_prototype: false
-    - match: '{{bold_italic_asterisk_begin}}'
-      captures:
-        1: punctuation.definition.bold.begin.markdown
-        2: markup.italic.markdown punctuation.definition.italic.begin.markdown
-        3: punctuation.definition.bold.begin.markdown
-        4: markup.italic.markdown punctuation.definition.italic.begin.markdown
-      set: line-bold-italic-asterisk-body
-
-  line-bold-italic-asterisk-body:
-    - meta_scope: markup.bold.markdown
-    - meta_content_scope: markup.italic.markdown
-    - include: line-bold-italic-asterisk-fail
-    - include: bold-italic-asterisk-end
-    - match: '{{bold_asterisk_end}}'
-      scope: markup.italic.markdown punctuation.definition.bold.end.markdown
-      set: line-italic-after-bold-italic-asterisk-body
-    - match: '{{italic_asterisk_end}}'
-      scope: markup.italic.markdown punctuation.definition.italic.end.markdown
-      set: line-bold-after-bold-italic-asterisk-body
-    - include: line-emphasis-content
-    - include: line-highlight
-    - include: line-strikethrough
-
-  line-bold-after-bold-italic-asterisk-body:
-    - meta_content_scope: markup.bold.markdown
-    - include: line-bold-italic-asterisk-fail
-    - include: bold-after-bold-italic-asterisk-end
-    - include: line-bold-content
-
-  line-italic-after-bold-italic-asterisk-body:
-    - meta_content_scope: markup.italic.markdown
-    - include: line-bold-italic-asterisk-fail
-    - include: italic-after-bold-italic-asterisk-end
-    - include: line-italic-content
-
-  line-bold-italic-asterisk-fail:
-    - match: '{{line_emphasis_end}}'
-      fail: line-bold-italic-asterisk
-
-  line-bold-italic-underscore:
-    - meta_include_prototype: false
-    - match: '{{bold_italic_underscore_begin}}'
-      captures:
-        1: punctuation.definition.bold.begin.markdown
-        2: markup.italic.markdown punctuation.definition.italic.begin.markdown
-      set: line-bold-italic-underscore-body
-
-  line-bold-italic-underscore-body:
-    - meta_scope: markup.bold.markdown
-    - meta_content_scope: markup.italic.markdown
-    - include: line-bold-italic-underscore-fail
-    - include: bold-italic-underscore-end
-    - match: __\b
-      scope: markup.italic.markdown punctuation.definition.bold.end.markdown
-      set: line-italic-after-bold-italic-underscore-body
-    - match: _\b
-      scope: markup.italic.markdown punctuation.definition.italic.end.markdown
-      set: line-bold-after-bold-italic-underscore-body
-    - include: line-emphasis-content
-    - include: line-highlight
-    - include: line-strikethrough
-
-  line-bold-after-bold-italic-underscore-body:
-    - meta_content_scope: markup.bold.markdown
-    - include: line-bold-italic-underscore-fail
-    - include: bold-after-bold-italic-underscore-end
-    - include: line-bold-content
-
-  line-italic-after-bold-italic-underscore-body:
-    - meta_content_scope: markup.italic.markdown
-    - include: line-bold-italic-underscore-fail
-    - include: italic-after-bold-italic-underscore-end
-    - include: line-italic-content
-
-  line-bold-italic-underscore-fail:
-    - match: '{{line_emphasis_end}}'
-      fail: line-bold-italic-underscore
-
-  line-bold-asterisk:
-    - meta_include_prototype: false
-    - match: '{{bold_asterisk_begin}}'
-      scope: punctuation.definition.bold.begin.markdown
-      set: line-bold-asterisk-body
-
-  line-bold-asterisk-body:
-    - meta_scope: markup.bold.markdown
-    - include: line-bold-asterisk-fail
-    - include: bold-asterisk-end
-    - include: line-bold-content
-
-  line-bold-asterisk-fail:
-    - match: '{{line_emphasis_end}}'
-      fail: line-bold-asterisk
-
-  line-bold-underscore:
-    - meta_include_prototype: false
-    - match: '{{bold_underscore_begin}}'
-      scope: punctuation.definition.bold.begin.markdown
-      set: line-bold-underscore-body
-
-  line-bold-underscore-body:
-    - meta_scope: markup.bold.markdown
-    - include: line-bold-underscore-fail
-    - include: bold-underscore-end
-    - include: line-bold-content
-
-  line-bold-underscore-fail:
-    - match: '{{line_emphasis_end}}'
-      fail: line-bold-underscore
-
-  line-bold-content:
-    - include: line-emphasis-content
-    - include: line-italic
-    - include: line-highlight
-    - include: line-strikethrough
-
-  line-italic:
-    - include: line-italic-branches
-    - match: '[*_]+'
-
-  line-italic-branches:
-    - match: (?={{italic_asterisk_begin}})
-      branch_point: line-italic-asterisk
-      branch:
-        - line-italic-asterisk
-        - no-emphasis
-    - match: (?={{italic_underscore_begin}})
-      branch_point: line-italic-underscore
-      branch:
-        - line-italic-underscore
-        - no-emphasis
-
-  line-italic-asterisk:
-    - meta_include_prototype: false
-    - match: '{{italic_asterisk_begin}}'
-      scope: punctuation.definition.italic.begin.markdown
-      set: line-italic-asterisk-body
-
-  line-italic-asterisk-body:
-    - meta_scope: markup.italic.markdown
-    - include: line-italic-asterisk-fail
-    - include: italic-asterisk-end
-    - include: line-italic-content
-
-  line-italic-asterisk-fail:
-    - match: '{{line_emphasis_end}}'
-      fail: line-italic-asterisk
-
-  line-italic-underscore:
-    - meta_include_prototype: false
-    - match: '{{italic_underscore_begin}}'
-      scope: punctuation.definition.italic.begin.markdown
-      set: line-italic-underscore-body
-
-  line-italic-underscore-body:
-    - meta_scope: markup.italic.markdown
-    - include: line-italic-underscore-fail
-    - include: italic-underscore-end
-    - include: line-italic-content
-
-  line-italic-underscore-fail:
-    - match: '{{line_emphasis_end}}'
-      fail: line-italic-underscore
-
-  line-italic-content:
-    - include: line-emphasis-content
-    - include: line-bold
-    - include: line-italic-branches
-    - include: line-highlight
-    - include: line-strikethrough
-
-  line-highlight:
-    # https://github.github.com/gfm/#strikethrough-extension-
-    - match: (?={{highlight_begin}})
-      branch_point: line-highlight-equal
-      branch:
-        - line-highlight-equal
-        - no-highlight
-    - match: =+(?![=>\s])  # any number of = not looking like =>
-
-  line-highlight-equal:
-    - meta_include_prototype: false
-    - match: '{{highlight_begin}}'
-      scope: punctuation.definition.highlight.begin.markdown
-      set: line-highlight-equal-body
-
-  line-highlight-equal-body:
-    - meta_scope: markup.highlight.markdown
-    - include: line-highlight-equal-fail
-    - include: highlight-equal-end
-    - include: line-emphasis-content
-    - include: line-bold
-    - include: line-italic
-
-  line-highlight-equal-fail:
-    - match: '{{line_emphasis_end}}'
-      fail: line-highlight-equal
-
-  line-strikethrough:
-    # https://github.github.com/gfm/#strikethrough-extension-
-    - match: (?={{strikethrough_begin}})
-      branch_point: line-strikethrough-tilde
-      branch:
-        - line-strikethrough-tilde
-        - no-strikethrough
-    - match: ~+(?![~}>\s])  # any number of ~ not looking like ~> or ~~}
-
-  line-strikethrough-tilde:
-    - meta_include_prototype: false
-    - match: '{{strikethrough_begin}}'  # 2x ~ but no ~> or ~~}
-      scope: punctuation.definition.strikethrough.begin.markdown
-      set: line-strikethrough-tilde-body
-
-  line-strikethrough-tilde-body:
-    - meta_scope: markup.strikethrough.markdown-gfm
-    - include: line-strikethrough-tilde-fail
-    - include: strikethrough-tilde-end
-    - include: line-emphasis-content
-    - include: line-bold
-    - include: line-italic
-
-  line-strikethrough-tilde-fail:
-    - match: '{{line_emphasis_end}}'
-      fail: line-strikethrough-tilde
-
-  line-emphasis-content:
-    - include: emphasis-inline-common
-
-###[ END GENERATED: CONTAINER EMPHASIS ]######################################
-
-###[ INLINE: EMPHASIS HELPERS ]###############################################
-
-  inline-common:
-    - include: images
-    - include: literals
-    - include: links
-    - include: markups
-
-  emphasis-inline-common:
+    - include: code-spans
     - include: hard-line-breaks
     - include: inline-common
+
+###[ INLINE: EMPHASIS PROTOTYPES ]############################################
 
   no-emphasis:
     - meta_include_prototype: false
@@ -5569,7 +3961,7 @@ contexts:
 ###[ INLINE: IMAGES ]#########################################################
 
   image-inline:
-    - match: \!\[(?={{balance_square_brackets}}?\]\()
+    - match: \!\[(?={{balance_square_brackets}}*\]\()
       scope: punctuation.definition.image.begin.markdown
       push:
         - image-inline-metadata
@@ -5624,7 +4016,7 @@ contexts:
     - include: tag-attributes
 
   image-ref:
-    - match: \!\[(?={{balance_square_brackets}}?\]\[{{reference_name}}\])
+    - match: \!\[(?={{balance_square_brackets}}*\]\[{{reference_name}}\])
       scope: punctuation.definition.image.begin.markdown
       push:
         - image-ref-attr
@@ -5661,7 +4053,7 @@ contexts:
 ###[ INLINE: LINKS ]##########################################################
 
   link-inline:
-    - match: \[(?={{balance_square_brackets}}?\]\()
+    - match: \[(?={{balance_square_brackets}}*\]\()
       scope: punctuation.definition.link.begin.markdown
       push:
         - link-inline-metadata
@@ -5716,13 +4108,13 @@ contexts:
     - include: tag-attributes
 
   link-ref:
-    - match: \[(?={{balance_square_brackets}}?\]\[{{reference_name}}\])
+    - match: \[(?={{balance_square_brackets}}*\]\[{{reference_name}}\])
       scope: punctuation.definition.link.begin.markdown
       push:
         - link-ref-attr
         - link-ref-metadata
         - link-ref-link-text
-    - match: \[(?={{balance_square_brackets}}?\])
+    - match: \[(?={{balance_square_brackets}}*\])
       scope: punctuation.definition.link.begin.markdown
       push: link-ref-link-text
 
@@ -5754,7 +4146,7 @@ contexts:
     - include: tag-attributes
 
   link-ref-literal:
-    - match: \[(?={{balance_square_brackets}}?\]\[\])
+    - match: \[(?={{balance_square_brackets}}*\]\[\])
       scope: punctuation.definition.link.begin.markdown
       push:
         - link-ref-literal-attr
@@ -5796,7 +4188,7 @@ contexts:
         3: punctuation.definition.link.end.markdown
 
   link-ref-wiki:
-    - match: \[\[(?={{balance_square_brackets}}?\]\])
+    - match: \[\[(?={{balance_square_brackets}}*\]\])
       scope: punctuation.definition.link.begin.markdown
       push: link-ref-wiki-link-text
 
@@ -5814,6 +4206,7 @@ contexts:
       push: link-text-nested
     - match: \b__?(?=[^]_]+\]) # eat underscores where there is no pair before the end of the square brackets - it's not a formatting mark
     - match: \b\*\*?(?=[^]*]+\]) # eat asterisks where there is no pair before the end of the square brackets - it's not a formatting mark
+    - include: code-spans
     - include: emphasis
     - include: literals
     - include: markups
@@ -6341,10 +4734,9 @@ contexts:
   critics-common:
     - match: ^(?=\s*$)
       pop: 1
+    - include: code-spans
     - include: emphasis
-    - include: images
-    - include: literals
-    - include: links
+    - include: inline-common
 
 ###[ EXTENSIONS: MATHJAX ]####################################################
 
@@ -6571,3 +4963,1785 @@ contexts:
     - meta_include_prototype: false
     - match: ''
       pop: 2
+
+###[ GENERATED: CONTAINER INLINES ]###########################################
+
+# Generated by generate_inlines; do not edit.
+
+###[ GENERATED: BLOCK QUOTE INLINES ]#########################################
+
+  block-quote-inlines:
+    - include: block-quote-code-spans
+    - include: block-quote-emphasis
+    - include: hard-line-breaks
+    - include: inline-common
+
+  block-quote-emphasis:
+    - include: block-quote-bold
+    - include: block-quote-italic
+    - include: block-quote-highlight
+    - include: block-quote-strikethrough
+
+###[ GENERATED: BLOCK QUOTE CODE SPANS ]######################################
+
+  block-quote-code-spans:
+    # https://spec.commonmark.org/0.30/#code-spans
+    - match: (?=`+)
+      branch_point: block-quote-code-spans
+      branch:
+        - block-quote-code-span
+        - no-code-span
+
+  block-quote-code-span:
+    - match: (`+)
+      scope: punctuation.definition.raw.begin.markdown
+      set: block-quote-code-span-body
+
+  block-quote-code-span-body:
+    - meta_scope: markup.raw.inline.markdown
+    - include: code-span-end
+    - include: block-quote-code-span-fail
+    - include: block-quote-punctuations
+
+  block-quote-code-span-fail:
+    - match: '{{block_quote_emphasis_end}}'
+      fail: block-quote-code-spans
+
+###[ GENERATED: BLOCK QUOTE EMPHASIS ]########################################
+
+  block-quote-bold:
+    # https://spec.commonmark.org/0.31.2/#emphasis-and-strong-emphasis
+    - match: (?={{bold_italic_asterisk_begin}})
+      branch_point: block-quote-bold-italic-asterisk
+      branch:
+        - block-quote-bold-italic-asterisk
+        - no-emphasis
+    - match: (?={{bold_asterisk_begin}})
+      branch_point: block-quote-bold-asterisk
+      branch:
+        - block-quote-bold-asterisk
+        - no-emphasis
+    - match: (?={{bold_italic_underscore_begin}})
+      branch_point: block-quote-bold-italic-underscore
+      branch:
+        - block-quote-bold-italic-underscore
+        - no-emphasis
+    - match: (?={{bold_underscore_begin}})
+      branch_point: block-quote-bold-underscore
+      branch:
+        - block-quote-bold-underscore
+        - no-emphasis
+
+  block-quote-bold-italic-asterisk:
+    - meta_include_prototype: false
+    - match: '{{bold_italic_asterisk_begin}}'
+      captures:
+        1: punctuation.definition.bold.begin.markdown
+        2: markup.italic.markdown punctuation.definition.italic.begin.markdown
+        3: punctuation.definition.bold.begin.markdown
+        4: markup.italic.markdown punctuation.definition.italic.begin.markdown
+      set: block-quote-bold-italic-asterisk-body
+
+  block-quote-bold-italic-asterisk-body:
+    - meta_scope: markup.bold.markdown
+    - meta_content_scope: markup.italic.markdown
+    - include: block-quote-bold-italic-asterisk-fail
+    - include: bold-italic-asterisk-end
+    - match: '{{bold_asterisk_end}}'
+      scope: markup.italic.markdown punctuation.definition.bold.end.markdown
+      set: block-quote-italic-after-bold-italic-asterisk-body
+    - match: '{{italic_asterisk_end}}'
+      scope: markup.italic.markdown punctuation.definition.italic.end.markdown
+      set: block-quote-bold-after-bold-italic-asterisk-body
+    - include: block-quote-emphasis-content
+    - include: block-quote-highlight
+    - include: block-quote-strikethrough
+
+  block-quote-bold-after-bold-italic-asterisk-body:
+    - meta_content_scope: markup.bold.markdown
+    - include: block-quote-bold-italic-asterisk-fail
+    - include: bold-after-bold-italic-asterisk-end
+    - include: block-quote-bold-content
+
+  block-quote-italic-after-bold-italic-asterisk-body:
+    - meta_content_scope: markup.italic.markdown
+    - include: block-quote-bold-italic-asterisk-fail
+    - include: italic-after-bold-italic-asterisk-end
+    - include: block-quote-italic-content
+
+  block-quote-bold-italic-asterisk-fail:
+    - match: '{{block_quote_emphasis_end}}'
+      fail: block-quote-bold-italic-asterisk
+
+  block-quote-bold-italic-underscore:
+    - meta_include_prototype: false
+    - match: '{{bold_italic_underscore_begin}}'
+      captures:
+        1: punctuation.definition.bold.begin.markdown
+        2: markup.italic.markdown punctuation.definition.italic.begin.markdown
+      set: block-quote-bold-italic-underscore-body
+
+  block-quote-bold-italic-underscore-body:
+    - meta_scope: markup.bold.markdown
+    - meta_content_scope: markup.italic.markdown
+    - include: block-quote-bold-italic-underscore-fail
+    - include: bold-italic-underscore-end
+    - match: __\b
+      scope: markup.italic.markdown punctuation.definition.bold.end.markdown
+      set: block-quote-italic-after-bold-italic-underscore-body
+    - match: _\b
+      scope: markup.italic.markdown punctuation.definition.italic.end.markdown
+      set: block-quote-bold-after-bold-italic-underscore-body
+    - include: block-quote-emphasis-content
+    - include: block-quote-highlight
+    - include: block-quote-strikethrough
+
+  block-quote-bold-after-bold-italic-underscore-body:
+    - meta_content_scope: markup.bold.markdown
+    - include: block-quote-bold-italic-underscore-fail
+    - include: bold-after-bold-italic-underscore-end
+    - include: block-quote-bold-content
+
+  block-quote-italic-after-bold-italic-underscore-body:
+    - meta_content_scope: markup.italic.markdown
+    - include: block-quote-bold-italic-underscore-fail
+    - include: italic-after-bold-italic-underscore-end
+    - include: block-quote-italic-content
+
+  block-quote-bold-italic-underscore-fail:
+    - match: '{{block_quote_emphasis_end}}'
+      fail: block-quote-bold-italic-underscore
+
+  block-quote-bold-asterisk:
+    - meta_include_prototype: false
+    - match: '{{bold_asterisk_begin}}'
+      scope: punctuation.definition.bold.begin.markdown
+      set: block-quote-bold-asterisk-body
+
+  block-quote-bold-asterisk-body:
+    - meta_scope: markup.bold.markdown
+    - include: block-quote-bold-asterisk-fail
+    - include: bold-asterisk-end
+    - include: block-quote-bold-content
+
+  block-quote-bold-asterisk-fail:
+    - match: '{{block_quote_emphasis_end}}'
+      fail: block-quote-bold-asterisk
+
+  block-quote-bold-underscore:
+    - meta_include_prototype: false
+    - match: '{{bold_underscore_begin}}'
+      scope: punctuation.definition.bold.begin.markdown
+      set: block-quote-bold-underscore-body
+
+  block-quote-bold-underscore-body:
+    - meta_scope: markup.bold.markdown
+    - include: block-quote-bold-underscore-fail
+    - include: bold-underscore-end
+    - include: block-quote-bold-content
+
+  block-quote-bold-underscore-fail:
+    - match: '{{block_quote_emphasis_end}}'
+      fail: block-quote-bold-underscore
+
+  block-quote-bold-content:
+    - include: block-quote-emphasis-content
+    - include: block-quote-italic
+    - include: block-quote-highlight
+    - include: block-quote-strikethrough
+
+  block-quote-italic:
+    - include: block-quote-italic-branches
+    - match: '[*_]+'
+
+  block-quote-italic-branches:
+    - match: (?={{italic_asterisk_begin}})
+      branch_point: block-quote-italic-asterisk
+      branch:
+        - block-quote-italic-asterisk
+        - no-emphasis
+    - match: (?={{italic_underscore_begin}})
+      branch_point: block-quote-italic-underscore
+      branch:
+        - block-quote-italic-underscore
+        - no-emphasis
+
+  block-quote-italic-asterisk:
+    - meta_include_prototype: false
+    - match: '{{italic_asterisk_begin}}'
+      scope: punctuation.definition.italic.begin.markdown
+      set: block-quote-italic-asterisk-body
+
+  block-quote-italic-asterisk-body:
+    - meta_scope: markup.italic.markdown
+    - include: block-quote-italic-asterisk-fail
+    - include: italic-asterisk-end
+    - include: block-quote-italic-content
+
+  block-quote-italic-asterisk-fail:
+    - match: '{{block_quote_emphasis_end}}'
+      fail: block-quote-italic-asterisk
+
+  block-quote-italic-underscore:
+    - meta_include_prototype: false
+    - match: '{{italic_underscore_begin}}'
+      scope: punctuation.definition.italic.begin.markdown
+      set: block-quote-italic-underscore-body
+
+  block-quote-italic-underscore-body:
+    - meta_scope: markup.italic.markdown
+    - include: block-quote-italic-underscore-fail
+    - include: italic-underscore-end
+    - include: block-quote-italic-content
+
+  block-quote-italic-underscore-fail:
+    - match: '{{block_quote_emphasis_end}}'
+      fail: block-quote-italic-underscore
+
+  block-quote-italic-content:
+    - include: block-quote-emphasis-content
+    - include: block-quote-bold
+    - include: block-quote-italic-branches
+    - include: block-quote-highlight
+    - include: block-quote-strikethrough
+
+  block-quote-highlight:
+    # https://github.github.com/gfm/#strikethrough-extension-
+    - match: (?={{highlight_begin}})
+      branch_point: block-quote-highlight-equal
+      branch:
+        - block-quote-highlight-equal
+        - no-highlight
+    - match: =+(?![=>\s])  # any number of = not looking like =>
+
+  block-quote-highlight-equal:
+    - meta_include_prototype: false
+    - match: '{{highlight_begin}}'
+      scope: punctuation.definition.highlight.begin.markdown
+      set: block-quote-highlight-equal-body
+
+  block-quote-highlight-equal-body:
+    - meta_scope: markup.highlight.markdown
+    - include: block-quote-highlight-equal-fail
+    - include: highlight-equal-end
+    - include: block-quote-emphasis-content
+    - include: block-quote-bold
+    - include: block-quote-italic
+
+  block-quote-highlight-equal-fail:
+    - match: '{{block_quote_emphasis_end}}'
+      fail: block-quote-highlight-equal
+
+  block-quote-strikethrough:
+    # https://github.github.com/gfm/#strikethrough-extension-
+    - match: (?={{strikethrough_begin}})
+      branch_point: block-quote-strikethrough-tilde
+      branch:
+        - block-quote-strikethrough-tilde
+        - no-strikethrough
+    - match: ~+(?![~}>\s])  # any number of ~ not looking like ~> or ~~}
+
+  block-quote-strikethrough-tilde:
+    - meta_include_prototype: false
+    - match: '{{strikethrough_begin}}'  # 2x ~ but no ~> or ~~}
+      scope: punctuation.definition.strikethrough.begin.markdown
+      set: block-quote-strikethrough-tilde-body
+
+  block-quote-strikethrough-tilde-body:
+    - meta_scope: markup.strikethrough.markdown-gfm
+    - include: block-quote-strikethrough-tilde-fail
+    - include: strikethrough-tilde-end
+    - include: block-quote-emphasis-content
+    - include: block-quote-bold
+    - include: block-quote-italic
+
+  block-quote-strikethrough-tilde-fail:
+    - match: '{{block_quote_emphasis_end}}'
+      fail: block-quote-strikethrough-tilde
+
+  block-quote-emphasis-content:
+    - include: block-quote-punctuations
+    - include: block-quote-code-spans
+    - include: hard-line-breaks
+    - include: inline-common
+
+###[ GENERATED: BLOCK QUOTE NESTED INLINES ]##################################
+
+  block-quote-nested-inlines:
+    - include: block-quote-nested-code-spans
+    - include: block-quote-nested-emphasis
+    - include: hard-line-breaks
+    - include: inline-common
+
+  block-quote-nested-emphasis:
+    - include: block-quote-nested-bold
+    - include: block-quote-nested-italic
+    - include: block-quote-nested-highlight
+    - include: block-quote-nested-strikethrough
+
+###[ GENERATED: BLOCK QUOTE NESTED CODE SPANS ]###############################
+
+  block-quote-nested-code-spans:
+    # https://spec.commonmark.org/0.30/#code-spans
+    - match: (?=`+)
+      branch_point: block-quote-nested-code-spans
+      branch:
+        - block-quote-nested-code-span
+        - no-code-span
+
+  block-quote-nested-code-span:
+    - match: (`+)
+      scope: punctuation.definition.raw.begin.markdown
+      set: block-quote-nested-code-span-body
+
+  block-quote-nested-code-span-body:
+    - meta_scope: markup.raw.inline.markdown
+    - include: code-span-end
+    - include: block-quote-nested-code-span-fail
+    - include: block-quote-nested-punctuations
+
+  block-quote-nested-code-span-fail:
+    - match: '{{block_quote_nested_emphasis_end}}'
+      fail: block-quote-nested-code-spans
+
+###[ GENERATED: BLOCK QUOTE NESTED EMPHASIS ]#################################
+
+  block-quote-nested-bold:
+    # https://spec.commonmark.org/0.31.2/#emphasis-and-strong-emphasis
+    - match: (?={{bold_italic_asterisk_begin}})
+      branch_point: block-quote-nested-bold-italic-asterisk
+      branch:
+        - block-quote-nested-bold-italic-asterisk
+        - no-emphasis
+    - match: (?={{bold_asterisk_begin}})
+      branch_point: block-quote-nested-bold-asterisk
+      branch:
+        - block-quote-nested-bold-asterisk
+        - no-emphasis
+    - match: (?={{bold_italic_underscore_begin}})
+      branch_point: block-quote-nested-bold-italic-underscore
+      branch:
+        - block-quote-nested-bold-italic-underscore
+        - no-emphasis
+    - match: (?={{bold_underscore_begin}})
+      branch_point: block-quote-nested-bold-underscore
+      branch:
+        - block-quote-nested-bold-underscore
+        - no-emphasis
+
+  block-quote-nested-bold-italic-asterisk:
+    - meta_include_prototype: false
+    - match: '{{bold_italic_asterisk_begin}}'
+      captures:
+        1: punctuation.definition.bold.begin.markdown
+        2: markup.italic.markdown punctuation.definition.italic.begin.markdown
+        3: punctuation.definition.bold.begin.markdown
+        4: markup.italic.markdown punctuation.definition.italic.begin.markdown
+      set: block-quote-nested-bold-italic-asterisk-body
+
+  block-quote-nested-bold-italic-asterisk-body:
+    - meta_scope: markup.bold.markdown
+    - meta_content_scope: markup.italic.markdown
+    - include: block-quote-nested-bold-italic-asterisk-fail
+    - include: bold-italic-asterisk-end
+    - match: '{{bold_asterisk_end}}'
+      scope: markup.italic.markdown punctuation.definition.bold.end.markdown
+      set: block-quote-nested-italic-after-bold-italic-asterisk-body
+    - match: '{{italic_asterisk_end}}'
+      scope: markup.italic.markdown punctuation.definition.italic.end.markdown
+      set: block-quote-nested-bold-after-bold-italic-asterisk-body
+    - include: block-quote-nested-emphasis-content
+    - include: block-quote-nested-highlight
+    - include: block-quote-nested-strikethrough
+
+  block-quote-nested-bold-after-bold-italic-asterisk-body:
+    - meta_content_scope: markup.bold.markdown
+    - include: block-quote-nested-bold-italic-asterisk-fail
+    - include: bold-after-bold-italic-asterisk-end
+    - include: block-quote-nested-bold-content
+
+  block-quote-nested-italic-after-bold-italic-asterisk-body:
+    - meta_content_scope: markup.italic.markdown
+    - include: block-quote-nested-bold-italic-asterisk-fail
+    - include: italic-after-bold-italic-asterisk-end
+    - include: block-quote-nested-italic-content
+
+  block-quote-nested-bold-italic-asterisk-fail:
+    - match: '{{block_quote_nested_emphasis_end}}'
+      fail: block-quote-nested-bold-italic-asterisk
+
+  block-quote-nested-bold-italic-underscore:
+    - meta_include_prototype: false
+    - match: '{{bold_italic_underscore_begin}}'
+      captures:
+        1: punctuation.definition.bold.begin.markdown
+        2: markup.italic.markdown punctuation.definition.italic.begin.markdown
+      set: block-quote-nested-bold-italic-underscore-body
+
+  block-quote-nested-bold-italic-underscore-body:
+    - meta_scope: markup.bold.markdown
+    - meta_content_scope: markup.italic.markdown
+    - include: block-quote-nested-bold-italic-underscore-fail
+    - include: bold-italic-underscore-end
+    - match: __\b
+      scope: markup.italic.markdown punctuation.definition.bold.end.markdown
+      set: block-quote-nested-italic-after-bold-italic-underscore-body
+    - match: _\b
+      scope: markup.italic.markdown punctuation.definition.italic.end.markdown
+      set: block-quote-nested-bold-after-bold-italic-underscore-body
+    - include: block-quote-nested-emphasis-content
+    - include: block-quote-nested-highlight
+    - include: block-quote-nested-strikethrough
+
+  block-quote-nested-bold-after-bold-italic-underscore-body:
+    - meta_content_scope: markup.bold.markdown
+    - include: block-quote-nested-bold-italic-underscore-fail
+    - include: bold-after-bold-italic-underscore-end
+    - include: block-quote-nested-bold-content
+
+  block-quote-nested-italic-after-bold-italic-underscore-body:
+    - meta_content_scope: markup.italic.markdown
+    - include: block-quote-nested-bold-italic-underscore-fail
+    - include: italic-after-bold-italic-underscore-end
+    - include: block-quote-nested-italic-content
+
+  block-quote-nested-bold-italic-underscore-fail:
+    - match: '{{block_quote_nested_emphasis_end}}'
+      fail: block-quote-nested-bold-italic-underscore
+
+  block-quote-nested-bold-asterisk:
+    - meta_include_prototype: false
+    - match: '{{bold_asterisk_begin}}'
+      scope: punctuation.definition.bold.begin.markdown
+      set: block-quote-nested-bold-asterisk-body
+
+  block-quote-nested-bold-asterisk-body:
+    - meta_scope: markup.bold.markdown
+    - include: block-quote-nested-bold-asterisk-fail
+    - include: bold-asterisk-end
+    - include: block-quote-nested-bold-content
+
+  block-quote-nested-bold-asterisk-fail:
+    - match: '{{block_quote_nested_emphasis_end}}'
+      fail: block-quote-nested-bold-asterisk
+
+  block-quote-nested-bold-underscore:
+    - meta_include_prototype: false
+    - match: '{{bold_underscore_begin}}'
+      scope: punctuation.definition.bold.begin.markdown
+      set: block-quote-nested-bold-underscore-body
+
+  block-quote-nested-bold-underscore-body:
+    - meta_scope: markup.bold.markdown
+    - include: block-quote-nested-bold-underscore-fail
+    - include: bold-underscore-end
+    - include: block-quote-nested-bold-content
+
+  block-quote-nested-bold-underscore-fail:
+    - match: '{{block_quote_nested_emphasis_end}}'
+      fail: block-quote-nested-bold-underscore
+
+  block-quote-nested-bold-content:
+    - include: block-quote-nested-emphasis-content
+    - include: block-quote-nested-italic
+    - include: block-quote-nested-highlight
+    - include: block-quote-nested-strikethrough
+
+  block-quote-nested-italic:
+    - include: block-quote-nested-italic-branches
+    - match: '[*_]+'
+
+  block-quote-nested-italic-branches:
+    - match: (?={{italic_asterisk_begin}})
+      branch_point: block-quote-nested-italic-asterisk
+      branch:
+        - block-quote-nested-italic-asterisk
+        - no-emphasis
+    - match: (?={{italic_underscore_begin}})
+      branch_point: block-quote-nested-italic-underscore
+      branch:
+        - block-quote-nested-italic-underscore
+        - no-emphasis
+
+  block-quote-nested-italic-asterisk:
+    - meta_include_prototype: false
+    - match: '{{italic_asterisk_begin}}'
+      scope: punctuation.definition.italic.begin.markdown
+      set: block-quote-nested-italic-asterisk-body
+
+  block-quote-nested-italic-asterisk-body:
+    - meta_scope: markup.italic.markdown
+    - include: block-quote-nested-italic-asterisk-fail
+    - include: italic-asterisk-end
+    - include: block-quote-nested-italic-content
+
+  block-quote-nested-italic-asterisk-fail:
+    - match: '{{block_quote_nested_emphasis_end}}'
+      fail: block-quote-nested-italic-asterisk
+
+  block-quote-nested-italic-underscore:
+    - meta_include_prototype: false
+    - match: '{{italic_underscore_begin}}'
+      scope: punctuation.definition.italic.begin.markdown
+      set: block-quote-nested-italic-underscore-body
+
+  block-quote-nested-italic-underscore-body:
+    - meta_scope: markup.italic.markdown
+    - include: block-quote-nested-italic-underscore-fail
+    - include: italic-underscore-end
+    - include: block-quote-nested-italic-content
+
+  block-quote-nested-italic-underscore-fail:
+    - match: '{{block_quote_nested_emphasis_end}}'
+      fail: block-quote-nested-italic-underscore
+
+  block-quote-nested-italic-content:
+    - include: block-quote-nested-emphasis-content
+    - include: block-quote-nested-bold
+    - include: block-quote-nested-italic-branches
+    - include: block-quote-nested-highlight
+    - include: block-quote-nested-strikethrough
+
+  block-quote-nested-highlight:
+    # https://github.github.com/gfm/#strikethrough-extension-
+    - match: (?={{highlight_begin}})
+      branch_point: block-quote-nested-highlight-equal
+      branch:
+        - block-quote-nested-highlight-equal
+        - no-highlight
+    - match: =+(?![=>\s])  # any number of = not looking like =>
+
+  block-quote-nested-highlight-equal:
+    - meta_include_prototype: false
+    - match: '{{highlight_begin}}'
+      scope: punctuation.definition.highlight.begin.markdown
+      set: block-quote-nested-highlight-equal-body
+
+  block-quote-nested-highlight-equal-body:
+    - meta_scope: markup.highlight.markdown
+    - include: block-quote-nested-highlight-equal-fail
+    - include: highlight-equal-end
+    - include: block-quote-nested-emphasis-content
+    - include: block-quote-nested-bold
+    - include: block-quote-nested-italic
+
+  block-quote-nested-highlight-equal-fail:
+    - match: '{{block_quote_nested_emphasis_end}}'
+      fail: block-quote-nested-highlight-equal
+
+  block-quote-nested-strikethrough:
+    # https://github.github.com/gfm/#strikethrough-extension-
+    - match: (?={{strikethrough_begin}})
+      branch_point: block-quote-nested-strikethrough-tilde
+      branch:
+        - block-quote-nested-strikethrough-tilde
+        - no-strikethrough
+    - match: ~+(?![~}>\s])  # any number of ~ not looking like ~> or ~~}
+
+  block-quote-nested-strikethrough-tilde:
+    - meta_include_prototype: false
+    - match: '{{strikethrough_begin}}'  # 2x ~ but no ~> or ~~}
+      scope: punctuation.definition.strikethrough.begin.markdown
+      set: block-quote-nested-strikethrough-tilde-body
+
+  block-quote-nested-strikethrough-tilde-body:
+    - meta_scope: markup.strikethrough.markdown-gfm
+    - include: block-quote-nested-strikethrough-tilde-fail
+    - include: strikethrough-tilde-end
+    - include: block-quote-nested-emphasis-content
+    - include: block-quote-nested-bold
+    - include: block-quote-nested-italic
+
+  block-quote-nested-strikethrough-tilde-fail:
+    - match: '{{block_quote_nested_emphasis_end}}'
+      fail: block-quote-nested-strikethrough-tilde
+
+  block-quote-nested-emphasis-content:
+    - include: block-quote-nested-punctuations
+    - include: block-quote-nested-code-spans
+    - include: hard-line-breaks
+    - include: inline-common
+
+###[ GENERATED: BLOCK QUOTE FOOTNOTE INLINES ]################################
+
+  block-quote-footnote-inlines:
+    - include: block-quote-footnote-code-spans
+    - include: block-quote-footnote-emphasis
+    - include: hard-line-breaks
+    - include: inline-common
+
+  block-quote-footnote-emphasis:
+    - include: block-quote-footnote-bold
+    - include: block-quote-footnote-italic
+    - include: block-quote-footnote-highlight
+    - include: block-quote-footnote-strikethrough
+
+###[ GENERATED: BLOCK QUOTE FOOTNOTE CODE SPANS ]#############################
+
+  block-quote-footnote-code-spans:
+    # https://spec.commonmark.org/0.30/#code-spans
+    - match: (?=`+)
+      branch_point: block-quote-footnote-code-spans
+      branch:
+        - block-quote-footnote-code-span
+        - no-code-span
+
+  block-quote-footnote-code-span:
+    - match: (`+)
+      scope: punctuation.definition.raw.begin.markdown
+      set: block-quote-footnote-code-span-body
+
+  block-quote-footnote-code-span-body:
+    - meta_scope: markup.raw.inline.markdown
+    - include: code-span-end
+    - include: block-quote-footnote-code-span-fail
+    - include: block-quote-punctuations
+
+  block-quote-footnote-code-span-fail:
+    - match: '{{block_quote_footnote_emphasis_end}}'
+      fail: block-quote-footnote-code-spans
+
+###[ GENERATED: BLOCK QUOTE FOOTNOTE EMPHASIS ]###############################
+
+  block-quote-footnote-bold:
+    # https://spec.commonmark.org/0.31.2/#emphasis-and-strong-emphasis
+    - match: (?={{bold_italic_asterisk_begin}})
+      branch_point: block-quote-footnote-bold-italic-asterisk
+      branch:
+        - block-quote-footnote-bold-italic-asterisk
+        - no-emphasis
+    - match: (?={{bold_asterisk_begin}})
+      branch_point: block-quote-footnote-bold-asterisk
+      branch:
+        - block-quote-footnote-bold-asterisk
+        - no-emphasis
+    - match: (?={{bold_italic_underscore_begin}})
+      branch_point: block-quote-footnote-bold-italic-underscore
+      branch:
+        - block-quote-footnote-bold-italic-underscore
+        - no-emphasis
+    - match: (?={{bold_underscore_begin}})
+      branch_point: block-quote-footnote-bold-underscore
+      branch:
+        - block-quote-footnote-bold-underscore
+        - no-emphasis
+
+  block-quote-footnote-bold-italic-asterisk:
+    - meta_include_prototype: false
+    - match: '{{bold_italic_asterisk_begin}}'
+      captures:
+        1: punctuation.definition.bold.begin.markdown
+        2: markup.italic.markdown punctuation.definition.italic.begin.markdown
+        3: punctuation.definition.bold.begin.markdown
+        4: markup.italic.markdown punctuation.definition.italic.begin.markdown
+      set: block-quote-footnote-bold-italic-asterisk-body
+
+  block-quote-footnote-bold-italic-asterisk-body:
+    - meta_scope: markup.bold.markdown
+    - meta_content_scope: markup.italic.markdown
+    - include: block-quote-footnote-bold-italic-asterisk-fail
+    - include: bold-italic-asterisk-end
+    - match: '{{bold_asterisk_end}}'
+      scope: markup.italic.markdown punctuation.definition.bold.end.markdown
+      set: block-quote-footnote-italic-after-bold-italic-asterisk-body
+    - match: '{{italic_asterisk_end}}'
+      scope: markup.italic.markdown punctuation.definition.italic.end.markdown
+      set: block-quote-footnote-bold-after-bold-italic-asterisk-body
+    - include: block-quote-footnote-emphasis-content
+    - include: block-quote-footnote-highlight
+    - include: block-quote-footnote-strikethrough
+
+  block-quote-footnote-bold-after-bold-italic-asterisk-body:
+    - meta_content_scope: markup.bold.markdown
+    - include: block-quote-footnote-bold-italic-asterisk-fail
+    - include: bold-after-bold-italic-asterisk-end
+    - include: block-quote-footnote-bold-content
+
+  block-quote-footnote-italic-after-bold-italic-asterisk-body:
+    - meta_content_scope: markup.italic.markdown
+    - include: block-quote-footnote-bold-italic-asterisk-fail
+    - include: italic-after-bold-italic-asterisk-end
+    - include: block-quote-footnote-italic-content
+
+  block-quote-footnote-bold-italic-asterisk-fail:
+    - match: '{{block_quote_footnote_emphasis_end}}'
+      fail: block-quote-footnote-bold-italic-asterisk
+
+  block-quote-footnote-bold-italic-underscore:
+    - meta_include_prototype: false
+    - match: '{{bold_italic_underscore_begin}}'
+      captures:
+        1: punctuation.definition.bold.begin.markdown
+        2: markup.italic.markdown punctuation.definition.italic.begin.markdown
+      set: block-quote-footnote-bold-italic-underscore-body
+
+  block-quote-footnote-bold-italic-underscore-body:
+    - meta_scope: markup.bold.markdown
+    - meta_content_scope: markup.italic.markdown
+    - include: block-quote-footnote-bold-italic-underscore-fail
+    - include: bold-italic-underscore-end
+    - match: __\b
+      scope: markup.italic.markdown punctuation.definition.bold.end.markdown
+      set: block-quote-footnote-italic-after-bold-italic-underscore-body
+    - match: _\b
+      scope: markup.italic.markdown punctuation.definition.italic.end.markdown
+      set: block-quote-footnote-bold-after-bold-italic-underscore-body
+    - include: block-quote-footnote-emphasis-content
+    - include: block-quote-footnote-highlight
+    - include: block-quote-footnote-strikethrough
+
+  block-quote-footnote-bold-after-bold-italic-underscore-body:
+    - meta_content_scope: markup.bold.markdown
+    - include: block-quote-footnote-bold-italic-underscore-fail
+    - include: bold-after-bold-italic-underscore-end
+    - include: block-quote-footnote-bold-content
+
+  block-quote-footnote-italic-after-bold-italic-underscore-body:
+    - meta_content_scope: markup.italic.markdown
+    - include: block-quote-footnote-bold-italic-underscore-fail
+    - include: italic-after-bold-italic-underscore-end
+    - include: block-quote-footnote-italic-content
+
+  block-quote-footnote-bold-italic-underscore-fail:
+    - match: '{{block_quote_footnote_emphasis_end}}'
+      fail: block-quote-footnote-bold-italic-underscore
+
+  block-quote-footnote-bold-asterisk:
+    - meta_include_prototype: false
+    - match: '{{bold_asterisk_begin}}'
+      scope: punctuation.definition.bold.begin.markdown
+      set: block-quote-footnote-bold-asterisk-body
+
+  block-quote-footnote-bold-asterisk-body:
+    - meta_scope: markup.bold.markdown
+    - include: block-quote-footnote-bold-asterisk-fail
+    - include: bold-asterisk-end
+    - include: block-quote-footnote-bold-content
+
+  block-quote-footnote-bold-asterisk-fail:
+    - match: '{{block_quote_footnote_emphasis_end}}'
+      fail: block-quote-footnote-bold-asterisk
+
+  block-quote-footnote-bold-underscore:
+    - meta_include_prototype: false
+    - match: '{{bold_underscore_begin}}'
+      scope: punctuation.definition.bold.begin.markdown
+      set: block-quote-footnote-bold-underscore-body
+
+  block-quote-footnote-bold-underscore-body:
+    - meta_scope: markup.bold.markdown
+    - include: block-quote-footnote-bold-underscore-fail
+    - include: bold-underscore-end
+    - include: block-quote-footnote-bold-content
+
+  block-quote-footnote-bold-underscore-fail:
+    - match: '{{block_quote_footnote_emphasis_end}}'
+      fail: block-quote-footnote-bold-underscore
+
+  block-quote-footnote-bold-content:
+    - include: block-quote-footnote-emphasis-content
+    - include: block-quote-footnote-italic
+    - include: block-quote-footnote-highlight
+    - include: block-quote-footnote-strikethrough
+
+  block-quote-footnote-italic:
+    - include: block-quote-footnote-italic-branches
+    - match: '[*_]+'
+
+  block-quote-footnote-italic-branches:
+    - match: (?={{italic_asterisk_begin}})
+      branch_point: block-quote-footnote-italic-asterisk
+      branch:
+        - block-quote-footnote-italic-asterisk
+        - no-emphasis
+    - match: (?={{italic_underscore_begin}})
+      branch_point: block-quote-footnote-italic-underscore
+      branch:
+        - block-quote-footnote-italic-underscore
+        - no-emphasis
+
+  block-quote-footnote-italic-asterisk:
+    - meta_include_prototype: false
+    - match: '{{italic_asterisk_begin}}'
+      scope: punctuation.definition.italic.begin.markdown
+      set: block-quote-footnote-italic-asterisk-body
+
+  block-quote-footnote-italic-asterisk-body:
+    - meta_scope: markup.italic.markdown
+    - include: block-quote-footnote-italic-asterisk-fail
+    - include: italic-asterisk-end
+    - include: block-quote-footnote-italic-content
+
+  block-quote-footnote-italic-asterisk-fail:
+    - match: '{{block_quote_footnote_emphasis_end}}'
+      fail: block-quote-footnote-italic-asterisk
+
+  block-quote-footnote-italic-underscore:
+    - meta_include_prototype: false
+    - match: '{{italic_underscore_begin}}'
+      scope: punctuation.definition.italic.begin.markdown
+      set: block-quote-footnote-italic-underscore-body
+
+  block-quote-footnote-italic-underscore-body:
+    - meta_scope: markup.italic.markdown
+    - include: block-quote-footnote-italic-underscore-fail
+    - include: italic-underscore-end
+    - include: block-quote-footnote-italic-content
+
+  block-quote-footnote-italic-underscore-fail:
+    - match: '{{block_quote_footnote_emphasis_end}}'
+      fail: block-quote-footnote-italic-underscore
+
+  block-quote-footnote-italic-content:
+    - include: block-quote-footnote-emphasis-content
+    - include: block-quote-footnote-bold
+    - include: block-quote-footnote-italic-branches
+    - include: block-quote-footnote-highlight
+    - include: block-quote-footnote-strikethrough
+
+  block-quote-footnote-highlight:
+    # https://github.github.com/gfm/#strikethrough-extension-
+    - match: (?={{highlight_begin}})
+      branch_point: block-quote-footnote-highlight-equal
+      branch:
+        - block-quote-footnote-highlight-equal
+        - no-highlight
+    - match: =+(?![=>\s])  # any number of = not looking like =>
+
+  block-quote-footnote-highlight-equal:
+    - meta_include_prototype: false
+    - match: '{{highlight_begin}}'
+      scope: punctuation.definition.highlight.begin.markdown
+      set: block-quote-footnote-highlight-equal-body
+
+  block-quote-footnote-highlight-equal-body:
+    - meta_scope: markup.highlight.markdown
+    - include: block-quote-footnote-highlight-equal-fail
+    - include: highlight-equal-end
+    - include: block-quote-footnote-emphasis-content
+    - include: block-quote-footnote-bold
+    - include: block-quote-footnote-italic
+
+  block-quote-footnote-highlight-equal-fail:
+    - match: '{{block_quote_footnote_emphasis_end}}'
+      fail: block-quote-footnote-highlight-equal
+
+  block-quote-footnote-strikethrough:
+    # https://github.github.com/gfm/#strikethrough-extension-
+    - match: (?={{strikethrough_begin}})
+      branch_point: block-quote-footnote-strikethrough-tilde
+      branch:
+        - block-quote-footnote-strikethrough-tilde
+        - no-strikethrough
+    - match: ~+(?![~}>\s])  # any number of ~ not looking like ~> or ~~}
+
+  block-quote-footnote-strikethrough-tilde:
+    - meta_include_prototype: false
+    - match: '{{strikethrough_begin}}'  # 2x ~ but no ~> or ~~}
+      scope: punctuation.definition.strikethrough.begin.markdown
+      set: block-quote-footnote-strikethrough-tilde-body
+
+  block-quote-footnote-strikethrough-tilde-body:
+    - meta_scope: markup.strikethrough.markdown-gfm
+    - include: block-quote-footnote-strikethrough-tilde-fail
+    - include: strikethrough-tilde-end
+    - include: block-quote-footnote-emphasis-content
+    - include: block-quote-footnote-bold
+    - include: block-quote-footnote-italic
+
+  block-quote-footnote-strikethrough-tilde-fail:
+    - match: '{{block_quote_footnote_emphasis_end}}'
+      fail: block-quote-footnote-strikethrough-tilde
+
+  block-quote-footnote-emphasis-content:
+    - include: block-quote-punctuations
+    - include: block-quote-footnote-code-spans
+    - include: hard-line-breaks
+    - include: inline-common
+
+###[ GENERATED: LIST INLINES ]################################################
+
+  list-inlines:
+    - include: list-code-spans
+    - include: list-emphasis
+    - include: hard-line-breaks
+    - include: inline-common
+
+  list-emphasis:
+    - include: list-bold
+    - include: list-italic
+    - include: list-highlight
+    - include: list-strikethrough
+
+###[ GENERATED: LIST CODE SPANS ]#############################################
+
+  list-code-spans:
+    # https://spec.commonmark.org/0.30/#code-spans
+    - match: (?=`+)
+      branch_point: list-code-spans
+      branch:
+        - list-code-span
+        - no-code-span
+
+  list-code-span:
+    - match: (`+)
+      scope: punctuation.definition.raw.begin.markdown
+      set: list-code-span-body
+
+  list-code-span-body:
+    - meta_scope: markup.raw.inline.markdown
+    - include: code-span-end
+    - include: list-code-span-fail
+
+  list-code-span-fail:
+    - match: '{{list_emphasis_end}}'
+      fail: list-code-spans
+
+###[ GENERATED: LIST EMPHASIS ]###############################################
+
+  list-bold:
+    # https://spec.commonmark.org/0.31.2/#emphasis-and-strong-emphasis
+    - match: (?={{bold_italic_asterisk_begin}})
+      branch_point: list-bold-italic-asterisk
+      branch:
+        - list-bold-italic-asterisk
+        - no-emphasis
+    - match: (?={{bold_asterisk_begin}})
+      branch_point: list-bold-asterisk
+      branch:
+        - list-bold-asterisk
+        - no-emphasis
+    - match: (?={{bold_italic_underscore_begin}})
+      branch_point: list-bold-italic-underscore
+      branch:
+        - list-bold-italic-underscore
+        - no-emphasis
+    - match: (?={{bold_underscore_begin}})
+      branch_point: list-bold-underscore
+      branch:
+        - list-bold-underscore
+        - no-emphasis
+
+  list-bold-italic-asterisk:
+    - meta_include_prototype: false
+    - match: '{{bold_italic_asterisk_begin}}'
+      captures:
+        1: punctuation.definition.bold.begin.markdown
+        2: markup.italic.markdown punctuation.definition.italic.begin.markdown
+        3: punctuation.definition.bold.begin.markdown
+        4: markup.italic.markdown punctuation.definition.italic.begin.markdown
+      set: list-bold-italic-asterisk-body
+
+  list-bold-italic-asterisk-body:
+    - meta_scope: markup.bold.markdown
+    - meta_content_scope: markup.italic.markdown
+    - include: list-bold-italic-asterisk-fail
+    - include: bold-italic-asterisk-end
+    - match: '{{bold_asterisk_end}}'
+      scope: markup.italic.markdown punctuation.definition.bold.end.markdown
+      set: list-italic-after-bold-italic-asterisk-body
+    - match: '{{italic_asterisk_end}}'
+      scope: markup.italic.markdown punctuation.definition.italic.end.markdown
+      set: list-bold-after-bold-italic-asterisk-body
+    - include: list-emphasis-content
+    - include: list-highlight
+    - include: list-strikethrough
+
+  list-bold-after-bold-italic-asterisk-body:
+    - meta_content_scope: markup.bold.markdown
+    - include: list-bold-italic-asterisk-fail
+    - include: bold-after-bold-italic-asterisk-end
+    - include: list-bold-content
+
+  list-italic-after-bold-italic-asterisk-body:
+    - meta_content_scope: markup.italic.markdown
+    - include: list-bold-italic-asterisk-fail
+    - include: italic-after-bold-italic-asterisk-end
+    - include: list-italic-content
+
+  list-bold-italic-asterisk-fail:
+    - match: '{{list_emphasis_end}}'
+      fail: list-bold-italic-asterisk
+
+  list-bold-italic-underscore:
+    - meta_include_prototype: false
+    - match: '{{bold_italic_underscore_begin}}'
+      captures:
+        1: punctuation.definition.bold.begin.markdown
+        2: markup.italic.markdown punctuation.definition.italic.begin.markdown
+      set: list-bold-italic-underscore-body
+
+  list-bold-italic-underscore-body:
+    - meta_scope: markup.bold.markdown
+    - meta_content_scope: markup.italic.markdown
+    - include: list-bold-italic-underscore-fail
+    - include: bold-italic-underscore-end
+    - match: __\b
+      scope: markup.italic.markdown punctuation.definition.bold.end.markdown
+      set: list-italic-after-bold-italic-underscore-body
+    - match: _\b
+      scope: markup.italic.markdown punctuation.definition.italic.end.markdown
+      set: list-bold-after-bold-italic-underscore-body
+    - include: list-emphasis-content
+    - include: list-highlight
+    - include: list-strikethrough
+
+  list-bold-after-bold-italic-underscore-body:
+    - meta_content_scope: markup.bold.markdown
+    - include: list-bold-italic-underscore-fail
+    - include: bold-after-bold-italic-underscore-end
+    - include: list-bold-content
+
+  list-italic-after-bold-italic-underscore-body:
+    - meta_content_scope: markup.italic.markdown
+    - include: list-bold-italic-underscore-fail
+    - include: italic-after-bold-italic-underscore-end
+    - include: list-italic-content
+
+  list-bold-italic-underscore-fail:
+    - match: '{{list_emphasis_end}}'
+      fail: list-bold-italic-underscore
+
+  list-bold-asterisk:
+    - meta_include_prototype: false
+    - match: '{{bold_asterisk_begin}}'
+      scope: punctuation.definition.bold.begin.markdown
+      set: list-bold-asterisk-body
+
+  list-bold-asterisk-body:
+    - meta_scope: markup.bold.markdown
+    - include: list-bold-asterisk-fail
+    - include: bold-asterisk-end
+    - include: list-bold-content
+
+  list-bold-asterisk-fail:
+    - match: '{{list_emphasis_end}}'
+      fail: list-bold-asterisk
+
+  list-bold-underscore:
+    - meta_include_prototype: false
+    - match: '{{bold_underscore_begin}}'
+      scope: punctuation.definition.bold.begin.markdown
+      set: list-bold-underscore-body
+
+  list-bold-underscore-body:
+    - meta_scope: markup.bold.markdown
+    - include: list-bold-underscore-fail
+    - include: bold-underscore-end
+    - include: list-bold-content
+
+  list-bold-underscore-fail:
+    - match: '{{list_emphasis_end}}'
+      fail: list-bold-underscore
+
+  list-bold-content:
+    - include: list-emphasis-content
+    - include: list-italic
+    - include: list-highlight
+    - include: list-strikethrough
+
+  list-italic:
+    - include: list-italic-branches
+    - match: '[*_]+'
+
+  list-italic-branches:
+    - match: (?={{italic_asterisk_begin}})
+      branch_point: list-italic-asterisk
+      branch:
+        - list-italic-asterisk
+        - no-emphasis
+    - match: (?={{italic_underscore_begin}})
+      branch_point: list-italic-underscore
+      branch:
+        - list-italic-underscore
+        - no-emphasis
+
+  list-italic-asterisk:
+    - meta_include_prototype: false
+    - match: '{{italic_asterisk_begin}}'
+      scope: punctuation.definition.italic.begin.markdown
+      set: list-italic-asterisk-body
+
+  list-italic-asterisk-body:
+    - meta_scope: markup.italic.markdown
+    - include: list-italic-asterisk-fail
+    - include: italic-asterisk-end
+    - include: list-italic-content
+
+  list-italic-asterisk-fail:
+    - match: '{{list_emphasis_end}}'
+      fail: list-italic-asterisk
+
+  list-italic-underscore:
+    - meta_include_prototype: false
+    - match: '{{italic_underscore_begin}}'
+      scope: punctuation.definition.italic.begin.markdown
+      set: list-italic-underscore-body
+
+  list-italic-underscore-body:
+    - meta_scope: markup.italic.markdown
+    - include: list-italic-underscore-fail
+    - include: italic-underscore-end
+    - include: list-italic-content
+
+  list-italic-underscore-fail:
+    - match: '{{list_emphasis_end}}'
+      fail: list-italic-underscore
+
+  list-italic-content:
+    - include: list-emphasis-content
+    - include: list-bold
+    - include: list-italic-branches
+    - include: list-highlight
+    - include: list-strikethrough
+
+  list-highlight:
+    # https://github.github.com/gfm/#strikethrough-extension-
+    - match: (?={{highlight_begin}})
+      branch_point: list-highlight-equal
+      branch:
+        - list-highlight-equal
+        - no-highlight
+    - match: =+(?![=>\s])  # any number of = not looking like =>
+
+  list-highlight-equal:
+    - meta_include_prototype: false
+    - match: '{{highlight_begin}}'
+      scope: punctuation.definition.highlight.begin.markdown
+      set: list-highlight-equal-body
+
+  list-highlight-equal-body:
+    - meta_scope: markup.highlight.markdown
+    - include: list-highlight-equal-fail
+    - include: highlight-equal-end
+    - include: list-emphasis-content
+    - include: list-bold
+    - include: list-italic
+
+  list-highlight-equal-fail:
+    - match: '{{list_emphasis_end}}'
+      fail: list-highlight-equal
+
+  list-strikethrough:
+    # https://github.github.com/gfm/#strikethrough-extension-
+    - match: (?={{strikethrough_begin}})
+      branch_point: list-strikethrough-tilde
+      branch:
+        - list-strikethrough-tilde
+        - no-strikethrough
+    - match: ~+(?![~}>\s])  # any number of ~ not looking like ~> or ~~}
+
+  list-strikethrough-tilde:
+    - meta_include_prototype: false
+    - match: '{{strikethrough_begin}}'  # 2x ~ but no ~> or ~~}
+      scope: punctuation.definition.strikethrough.begin.markdown
+      set: list-strikethrough-tilde-body
+
+  list-strikethrough-tilde-body:
+    - meta_scope: markup.strikethrough.markdown-gfm
+    - include: list-strikethrough-tilde-fail
+    - include: strikethrough-tilde-end
+    - include: list-emphasis-content
+    - include: list-bold
+    - include: list-italic
+
+  list-strikethrough-tilde-fail:
+    - match: '{{list_emphasis_end}}'
+      fail: list-strikethrough-tilde
+
+  list-emphasis-content:
+    - include: list-code-spans
+    - include: hard-line-breaks
+    - include: inline-common
+
+###[ GENERATED: FOOTNOTE INLINES ]############################################
+
+  footnote-inlines:
+    - include: footnote-code-spans
+    - include: footnote-emphasis
+    - include: hard-line-breaks
+    - include: inline-common
+
+  footnote-emphasis:
+    - include: footnote-bold
+    - include: footnote-italic
+    - include: footnote-highlight
+    - include: footnote-strikethrough
+
+###[ GENERATED: FOOTNOTE CODE SPANS ]#########################################
+
+  footnote-code-spans:
+    # https://spec.commonmark.org/0.30/#code-spans
+    - match: (?=`+)
+      branch_point: footnote-code-spans
+      branch:
+        - footnote-code-span
+        - no-code-span
+
+  footnote-code-span:
+    - match: (`+)
+      scope: punctuation.definition.raw.begin.markdown
+      set: footnote-code-span-body
+
+  footnote-code-span-body:
+    - meta_scope: markup.raw.inline.markdown
+    - include: code-span-end
+    - include: footnote-code-span-fail
+
+  footnote-code-span-fail:
+    - match: '{{footnote_emphasis_end}}'
+      fail: footnote-code-spans
+
+###[ GENERATED: FOOTNOTE EMPHASIS ]###########################################
+
+  footnote-bold:
+    # https://spec.commonmark.org/0.31.2/#emphasis-and-strong-emphasis
+    - match: (?={{bold_italic_asterisk_begin}})
+      branch_point: footnote-bold-italic-asterisk
+      branch:
+        - footnote-bold-italic-asterisk
+        - no-emphasis
+    - match: (?={{bold_asterisk_begin}})
+      branch_point: footnote-bold-asterisk
+      branch:
+        - footnote-bold-asterisk
+        - no-emphasis
+    - match: (?={{bold_italic_underscore_begin}})
+      branch_point: footnote-bold-italic-underscore
+      branch:
+        - footnote-bold-italic-underscore
+        - no-emphasis
+    - match: (?={{bold_underscore_begin}})
+      branch_point: footnote-bold-underscore
+      branch:
+        - footnote-bold-underscore
+        - no-emphasis
+
+  footnote-bold-italic-asterisk:
+    - meta_include_prototype: false
+    - match: '{{bold_italic_asterisk_begin}}'
+      captures:
+        1: punctuation.definition.bold.begin.markdown
+        2: markup.italic.markdown punctuation.definition.italic.begin.markdown
+        3: punctuation.definition.bold.begin.markdown
+        4: markup.italic.markdown punctuation.definition.italic.begin.markdown
+      set: footnote-bold-italic-asterisk-body
+
+  footnote-bold-italic-asterisk-body:
+    - meta_scope: markup.bold.markdown
+    - meta_content_scope: markup.italic.markdown
+    - include: footnote-bold-italic-asterisk-fail
+    - include: bold-italic-asterisk-end
+    - match: '{{bold_asterisk_end}}'
+      scope: markup.italic.markdown punctuation.definition.bold.end.markdown
+      set: footnote-italic-after-bold-italic-asterisk-body
+    - match: '{{italic_asterisk_end}}'
+      scope: markup.italic.markdown punctuation.definition.italic.end.markdown
+      set: footnote-bold-after-bold-italic-asterisk-body
+    - include: footnote-emphasis-content
+    - include: footnote-highlight
+    - include: footnote-strikethrough
+
+  footnote-bold-after-bold-italic-asterisk-body:
+    - meta_content_scope: markup.bold.markdown
+    - include: footnote-bold-italic-asterisk-fail
+    - include: bold-after-bold-italic-asterisk-end
+    - include: footnote-bold-content
+
+  footnote-italic-after-bold-italic-asterisk-body:
+    - meta_content_scope: markup.italic.markdown
+    - include: footnote-bold-italic-asterisk-fail
+    - include: italic-after-bold-italic-asterisk-end
+    - include: footnote-italic-content
+
+  footnote-bold-italic-asterisk-fail:
+    - match: '{{footnote_emphasis_end}}'
+      fail: footnote-bold-italic-asterisk
+
+  footnote-bold-italic-underscore:
+    - meta_include_prototype: false
+    - match: '{{bold_italic_underscore_begin}}'
+      captures:
+        1: punctuation.definition.bold.begin.markdown
+        2: markup.italic.markdown punctuation.definition.italic.begin.markdown
+      set: footnote-bold-italic-underscore-body
+
+  footnote-bold-italic-underscore-body:
+    - meta_scope: markup.bold.markdown
+    - meta_content_scope: markup.italic.markdown
+    - include: footnote-bold-italic-underscore-fail
+    - include: bold-italic-underscore-end
+    - match: __\b
+      scope: markup.italic.markdown punctuation.definition.bold.end.markdown
+      set: footnote-italic-after-bold-italic-underscore-body
+    - match: _\b
+      scope: markup.italic.markdown punctuation.definition.italic.end.markdown
+      set: footnote-bold-after-bold-italic-underscore-body
+    - include: footnote-emphasis-content
+    - include: footnote-highlight
+    - include: footnote-strikethrough
+
+  footnote-bold-after-bold-italic-underscore-body:
+    - meta_content_scope: markup.bold.markdown
+    - include: footnote-bold-italic-underscore-fail
+    - include: bold-after-bold-italic-underscore-end
+    - include: footnote-bold-content
+
+  footnote-italic-after-bold-italic-underscore-body:
+    - meta_content_scope: markup.italic.markdown
+    - include: footnote-bold-italic-underscore-fail
+    - include: italic-after-bold-italic-underscore-end
+    - include: footnote-italic-content
+
+  footnote-bold-italic-underscore-fail:
+    - match: '{{footnote_emphasis_end}}'
+      fail: footnote-bold-italic-underscore
+
+  footnote-bold-asterisk:
+    - meta_include_prototype: false
+    - match: '{{bold_asterisk_begin}}'
+      scope: punctuation.definition.bold.begin.markdown
+      set: footnote-bold-asterisk-body
+
+  footnote-bold-asterisk-body:
+    - meta_scope: markup.bold.markdown
+    - include: footnote-bold-asterisk-fail
+    - include: bold-asterisk-end
+    - include: footnote-bold-content
+
+  footnote-bold-asterisk-fail:
+    - match: '{{footnote_emphasis_end}}'
+      fail: footnote-bold-asterisk
+
+  footnote-bold-underscore:
+    - meta_include_prototype: false
+    - match: '{{bold_underscore_begin}}'
+      scope: punctuation.definition.bold.begin.markdown
+      set: footnote-bold-underscore-body
+
+  footnote-bold-underscore-body:
+    - meta_scope: markup.bold.markdown
+    - include: footnote-bold-underscore-fail
+    - include: bold-underscore-end
+    - include: footnote-bold-content
+
+  footnote-bold-underscore-fail:
+    - match: '{{footnote_emphasis_end}}'
+      fail: footnote-bold-underscore
+
+  footnote-bold-content:
+    - include: footnote-emphasis-content
+    - include: footnote-italic
+    - include: footnote-highlight
+    - include: footnote-strikethrough
+
+  footnote-italic:
+    - include: footnote-italic-branches
+    - match: '[*_]+'
+
+  footnote-italic-branches:
+    - match: (?={{italic_asterisk_begin}})
+      branch_point: footnote-italic-asterisk
+      branch:
+        - footnote-italic-asterisk
+        - no-emphasis
+    - match: (?={{italic_underscore_begin}})
+      branch_point: footnote-italic-underscore
+      branch:
+        - footnote-italic-underscore
+        - no-emphasis
+
+  footnote-italic-asterisk:
+    - meta_include_prototype: false
+    - match: '{{italic_asterisk_begin}}'
+      scope: punctuation.definition.italic.begin.markdown
+      set: footnote-italic-asterisk-body
+
+  footnote-italic-asterisk-body:
+    - meta_scope: markup.italic.markdown
+    - include: footnote-italic-asterisk-fail
+    - include: italic-asterisk-end
+    - include: footnote-italic-content
+
+  footnote-italic-asterisk-fail:
+    - match: '{{footnote_emphasis_end}}'
+      fail: footnote-italic-asterisk
+
+  footnote-italic-underscore:
+    - meta_include_prototype: false
+    - match: '{{italic_underscore_begin}}'
+      scope: punctuation.definition.italic.begin.markdown
+      set: footnote-italic-underscore-body
+
+  footnote-italic-underscore-body:
+    - meta_scope: markup.italic.markdown
+    - include: footnote-italic-underscore-fail
+    - include: italic-underscore-end
+    - include: footnote-italic-content
+
+  footnote-italic-underscore-fail:
+    - match: '{{footnote_emphasis_end}}'
+      fail: footnote-italic-underscore
+
+  footnote-italic-content:
+    - include: footnote-emphasis-content
+    - include: footnote-bold
+    - include: footnote-italic-branches
+    - include: footnote-highlight
+    - include: footnote-strikethrough
+
+  footnote-highlight:
+    # https://github.github.com/gfm/#strikethrough-extension-
+    - match: (?={{highlight_begin}})
+      branch_point: footnote-highlight-equal
+      branch:
+        - footnote-highlight-equal
+        - no-highlight
+    - match: =+(?![=>\s])  # any number of = not looking like =>
+
+  footnote-highlight-equal:
+    - meta_include_prototype: false
+    - match: '{{highlight_begin}}'
+      scope: punctuation.definition.highlight.begin.markdown
+      set: footnote-highlight-equal-body
+
+  footnote-highlight-equal-body:
+    - meta_scope: markup.highlight.markdown
+    - include: footnote-highlight-equal-fail
+    - include: highlight-equal-end
+    - include: footnote-emphasis-content
+    - include: footnote-bold
+    - include: footnote-italic
+
+  footnote-highlight-equal-fail:
+    - match: '{{footnote_emphasis_end}}'
+      fail: footnote-highlight-equal
+
+  footnote-strikethrough:
+    # https://github.github.com/gfm/#strikethrough-extension-
+    - match: (?={{strikethrough_begin}})
+      branch_point: footnote-strikethrough-tilde
+      branch:
+        - footnote-strikethrough-tilde
+        - no-strikethrough
+    - match: ~+(?![~}>\s])  # any number of ~ not looking like ~> or ~~}
+
+  footnote-strikethrough-tilde:
+    - meta_include_prototype: false
+    - match: '{{strikethrough_begin}}'  # 2x ~ but no ~> or ~~}
+      scope: punctuation.definition.strikethrough.begin.markdown
+      set: footnote-strikethrough-tilde-body
+
+  footnote-strikethrough-tilde-body:
+    - meta_scope: markup.strikethrough.markdown-gfm
+    - include: footnote-strikethrough-tilde-fail
+    - include: strikethrough-tilde-end
+    - include: footnote-emphasis-content
+    - include: footnote-bold
+    - include: footnote-italic
+
+  footnote-strikethrough-tilde-fail:
+    - match: '{{footnote_emphasis_end}}'
+      fail: footnote-strikethrough-tilde
+
+  footnote-emphasis-content:
+    - include: footnote-code-spans
+    - include: hard-line-breaks
+    - include: inline-common
+
+###[ GENERATED: SINGLE LINE INLINES ]#########################################
+
+  line-inlines:
+    - include: line-code-spans
+    - include: line-emphasis
+    - include: hard-line-breaks
+    - include: inline-common
+
+  line-emphasis:
+    - include: line-bold
+    - include: line-italic
+    - include: line-highlight
+    - include: line-strikethrough
+
+###[ GENERATED: SINGLE LINE CODE SPANS ]######################################
+
+  line-code-spans:
+    # https://spec.commonmark.org/0.30/#code-spans
+    - match: (?=`+)
+      branch_point: line-code-spans
+      branch:
+        - line-code-span
+        - no-code-span
+
+  line-code-span:
+    - match: (`+)
+      scope: punctuation.definition.raw.begin.markdown
+      set: line-code-span-body
+
+  line-code-span-body:
+    - meta_scope: markup.raw.inline.markdown
+    - include: code-span-end
+    - include: line-code-span-fail
+
+  line-code-span-fail:
+    - match: '{{line_emphasis_end}}'
+      fail: line-code-spans
+
+###[ GENERATED: SINGLE LINE EMPHASIS ]########################################
+
+  line-bold:
+    # https://spec.commonmark.org/0.31.2/#emphasis-and-strong-emphasis
+    - match: (?={{bold_italic_asterisk_begin}})
+      branch_point: line-bold-italic-asterisk
+      branch:
+        - line-bold-italic-asterisk
+        - no-emphasis
+    - match: (?={{bold_asterisk_begin}})
+      branch_point: line-bold-asterisk
+      branch:
+        - line-bold-asterisk
+        - no-emphasis
+    - match: (?={{bold_italic_underscore_begin}})
+      branch_point: line-bold-italic-underscore
+      branch:
+        - line-bold-italic-underscore
+        - no-emphasis
+    - match: (?={{bold_underscore_begin}})
+      branch_point: line-bold-underscore
+      branch:
+        - line-bold-underscore
+        - no-emphasis
+
+  line-bold-italic-asterisk:
+    - meta_include_prototype: false
+    - match: '{{bold_italic_asterisk_begin}}'
+      captures:
+        1: punctuation.definition.bold.begin.markdown
+        2: markup.italic.markdown punctuation.definition.italic.begin.markdown
+        3: punctuation.definition.bold.begin.markdown
+        4: markup.italic.markdown punctuation.definition.italic.begin.markdown
+      set: line-bold-italic-asterisk-body
+
+  line-bold-italic-asterisk-body:
+    - meta_scope: markup.bold.markdown
+    - meta_content_scope: markup.italic.markdown
+    - include: line-bold-italic-asterisk-fail
+    - include: bold-italic-asterisk-end
+    - match: '{{bold_asterisk_end}}'
+      scope: markup.italic.markdown punctuation.definition.bold.end.markdown
+      set: line-italic-after-bold-italic-asterisk-body
+    - match: '{{italic_asterisk_end}}'
+      scope: markup.italic.markdown punctuation.definition.italic.end.markdown
+      set: line-bold-after-bold-italic-asterisk-body
+    - include: line-emphasis-content
+    - include: line-highlight
+    - include: line-strikethrough
+
+  line-bold-after-bold-italic-asterisk-body:
+    - meta_content_scope: markup.bold.markdown
+    - include: line-bold-italic-asterisk-fail
+    - include: bold-after-bold-italic-asterisk-end
+    - include: line-bold-content
+
+  line-italic-after-bold-italic-asterisk-body:
+    - meta_content_scope: markup.italic.markdown
+    - include: line-bold-italic-asterisk-fail
+    - include: italic-after-bold-italic-asterisk-end
+    - include: line-italic-content
+
+  line-bold-italic-asterisk-fail:
+    - match: '{{line_emphasis_end}}'
+      fail: line-bold-italic-asterisk
+
+  line-bold-italic-underscore:
+    - meta_include_prototype: false
+    - match: '{{bold_italic_underscore_begin}}'
+      captures:
+        1: punctuation.definition.bold.begin.markdown
+        2: markup.italic.markdown punctuation.definition.italic.begin.markdown
+      set: line-bold-italic-underscore-body
+
+  line-bold-italic-underscore-body:
+    - meta_scope: markup.bold.markdown
+    - meta_content_scope: markup.italic.markdown
+    - include: line-bold-italic-underscore-fail
+    - include: bold-italic-underscore-end
+    - match: __\b
+      scope: markup.italic.markdown punctuation.definition.bold.end.markdown
+      set: line-italic-after-bold-italic-underscore-body
+    - match: _\b
+      scope: markup.italic.markdown punctuation.definition.italic.end.markdown
+      set: line-bold-after-bold-italic-underscore-body
+    - include: line-emphasis-content
+    - include: line-highlight
+    - include: line-strikethrough
+
+  line-bold-after-bold-italic-underscore-body:
+    - meta_content_scope: markup.bold.markdown
+    - include: line-bold-italic-underscore-fail
+    - include: bold-after-bold-italic-underscore-end
+    - include: line-bold-content
+
+  line-italic-after-bold-italic-underscore-body:
+    - meta_content_scope: markup.italic.markdown
+    - include: line-bold-italic-underscore-fail
+    - include: italic-after-bold-italic-underscore-end
+    - include: line-italic-content
+
+  line-bold-italic-underscore-fail:
+    - match: '{{line_emphasis_end}}'
+      fail: line-bold-italic-underscore
+
+  line-bold-asterisk:
+    - meta_include_prototype: false
+    - match: '{{bold_asterisk_begin}}'
+      scope: punctuation.definition.bold.begin.markdown
+      set: line-bold-asterisk-body
+
+  line-bold-asterisk-body:
+    - meta_scope: markup.bold.markdown
+    - include: line-bold-asterisk-fail
+    - include: bold-asterisk-end
+    - include: line-bold-content
+
+  line-bold-asterisk-fail:
+    - match: '{{line_emphasis_end}}'
+      fail: line-bold-asterisk
+
+  line-bold-underscore:
+    - meta_include_prototype: false
+    - match: '{{bold_underscore_begin}}'
+      scope: punctuation.definition.bold.begin.markdown
+      set: line-bold-underscore-body
+
+  line-bold-underscore-body:
+    - meta_scope: markup.bold.markdown
+    - include: line-bold-underscore-fail
+    - include: bold-underscore-end
+    - include: line-bold-content
+
+  line-bold-underscore-fail:
+    - match: '{{line_emphasis_end}}'
+      fail: line-bold-underscore
+
+  line-bold-content:
+    - include: line-emphasis-content
+    - include: line-italic
+    - include: line-highlight
+    - include: line-strikethrough
+
+  line-italic:
+    - include: line-italic-branches
+    - match: '[*_]+'
+
+  line-italic-branches:
+    - match: (?={{italic_asterisk_begin}})
+      branch_point: line-italic-asterisk
+      branch:
+        - line-italic-asterisk
+        - no-emphasis
+    - match: (?={{italic_underscore_begin}})
+      branch_point: line-italic-underscore
+      branch:
+        - line-italic-underscore
+        - no-emphasis
+
+  line-italic-asterisk:
+    - meta_include_prototype: false
+    - match: '{{italic_asterisk_begin}}'
+      scope: punctuation.definition.italic.begin.markdown
+      set: line-italic-asterisk-body
+
+  line-italic-asterisk-body:
+    - meta_scope: markup.italic.markdown
+    - include: line-italic-asterisk-fail
+    - include: italic-asterisk-end
+    - include: line-italic-content
+
+  line-italic-asterisk-fail:
+    - match: '{{line_emphasis_end}}'
+      fail: line-italic-asterisk
+
+  line-italic-underscore:
+    - meta_include_prototype: false
+    - match: '{{italic_underscore_begin}}'
+      scope: punctuation.definition.italic.begin.markdown
+      set: line-italic-underscore-body
+
+  line-italic-underscore-body:
+    - meta_scope: markup.italic.markdown
+    - include: line-italic-underscore-fail
+    - include: italic-underscore-end
+    - include: line-italic-content
+
+  line-italic-underscore-fail:
+    - match: '{{line_emphasis_end}}'
+      fail: line-italic-underscore
+
+  line-italic-content:
+    - include: line-emphasis-content
+    - include: line-bold
+    - include: line-italic-branches
+    - include: line-highlight
+    - include: line-strikethrough
+
+  line-highlight:
+    # https://github.github.com/gfm/#strikethrough-extension-
+    - match: (?={{highlight_begin}})
+      branch_point: line-highlight-equal
+      branch:
+        - line-highlight-equal
+        - no-highlight
+    - match: =+(?![=>\s])  # any number of = not looking like =>
+
+  line-highlight-equal:
+    - meta_include_prototype: false
+    - match: '{{highlight_begin}}'
+      scope: punctuation.definition.highlight.begin.markdown
+      set: line-highlight-equal-body
+
+  line-highlight-equal-body:
+    - meta_scope: markup.highlight.markdown
+    - include: line-highlight-equal-fail
+    - include: highlight-equal-end
+    - include: line-emphasis-content
+    - include: line-bold
+    - include: line-italic
+
+  line-highlight-equal-fail:
+    - match: '{{line_emphasis_end}}'
+      fail: line-highlight-equal
+
+  line-strikethrough:
+    # https://github.github.com/gfm/#strikethrough-extension-
+    - match: (?={{strikethrough_begin}})
+      branch_point: line-strikethrough-tilde
+      branch:
+        - line-strikethrough-tilde
+        - no-strikethrough
+    - match: ~+(?![~}>\s])  # any number of ~ not looking like ~> or ~~}
+
+  line-strikethrough-tilde:
+    - meta_include_prototype: false
+    - match: '{{strikethrough_begin}}'  # 2x ~ but no ~> or ~~}
+      scope: punctuation.definition.strikethrough.begin.markdown
+      set: line-strikethrough-tilde-body
+
+  line-strikethrough-tilde-body:
+    - meta_scope: markup.strikethrough.markdown-gfm
+    - include: line-strikethrough-tilde-fail
+    - include: strikethrough-tilde-end
+    - include: line-emphasis-content
+    - include: line-bold
+    - include: line-italic
+
+  line-strikethrough-tilde-fail:
+    - match: '{{line_emphasis_end}}'
+      fail: line-strikethrough-tilde
+
+  line-emphasis-content:
+    - include: line-code-spans
+    - include: hard-line-breaks
+    - include: inline-common
+
+###[ END GENERATED: CONTAINER INLINES ]#######################################
