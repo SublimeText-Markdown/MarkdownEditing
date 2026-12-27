@@ -76,7 +76,11 @@ class MdeMarkdownLintCommand(MdeTextCommand):
     def run(self, edit):
         mddef = globals()["mddef"]
         text = self.view.substr(sublime.Region(0, self.view.size()))
-        st = self.view.settings().get("mde.lint", {})
+        st = self.view.settings().get("mde.lint") or {}
+        if "disable" not in st:
+            resource = sublime.load_resource("Packages/MarkdownEditing/Preferences.sublime-settings")
+            st = {**sublime.decode_value(resource)["mde.lint"], **st}
+
         uselist = []
         disablelist = st["disable"]
         for cl in mddef.__subclasses__():
